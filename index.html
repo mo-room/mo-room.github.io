@@ -143,7 +143,7 @@
   <div class="shelf">
     <a class="game" href="https://muse.ai/s/ban-giyurazhi-shu-pureiyong-xtq6xaexoxqxnvxbxt/XvR29zHazWDvEGCmALhgrj-iFYTaJ1pYrL902UHT4f8">半ギュラ直樹<small>AIに仕事を持っていかれないよう戦う、令和の銀行員のゲーム</small></a>
     <a class="game" href="https://muse.ai/s/poyonohirune-vxx6xzxo0zxqrxlf/pkB1qy35-UA0xpVibDK2DP2Tmu48gqmCuE2AjCTM-zM">ぽよんおひるね<small>眺めるだけのお昼寝</small></a>
-    <a class="game" href="https://muse.ai/s/poyonkurisumasu-dh6wxa8dsxku7/miE0hJ9-47LnsGHGh4oqDL3Mfjcc_qXWaJnKoWagwNc">ぽよんのクリスマス<small>むかつくけど、もう一回。</small></a>
+    <a class="game" href="christmas.html" onclick="return openGame(this.href)">ぽよんのクリスマス<small>むかつくけど、もう一回。（ポップアップで開きます）</small></a>
   </div>
 
   <h2>ポスト</h2>
@@ -159,6 +159,11 @@
 <script>
   function say(text) {
     document.getElementById('bot-bubble').textContent = text;
+  }
+  function openGame(url) {
+    var w = window.open(url, 'poyon-game', 'width=430,height=800,menubar=no,toolbar=no,location=no,status=no');
+    if (w) { w.focus(); return false; }
+    return true;
   }
   function toggleSpots() {
     var room = document.getElementById('room');

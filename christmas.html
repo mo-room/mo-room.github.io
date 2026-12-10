@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>ぽよんのクリスマス</title>
+<style>
+  :root{
+    --ink:#fff7e6;
+    --panel:rgba(16,24,52,.82);
+    --accent:#e8483f;
+    --gold:#f6c453;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#0b1230;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;}
+  body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;}
+  button{min-height:44px;min-width:44px;padding:10px 18px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:var(--panel);color:var(--ink);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;}
+  button:active{transform:scale(.97);}
+  #topbar{width:100%;max-width:900px;display:flex;align-items:center;gap:8px;padding:8px 10px;}
+  #hud{font-size:15px;font-weight:700;letter-spacing:.03em;margin-right:auto;background:var(--panel);border-radius:999px;padding:8px 14px;border:1px solid rgba(255,255,255,.18);}
+  .iconbtn{padding:8px 14px;font-size:15px;}
+  #stageWrap{position:relative;width:100%;max-width:900px;flex:1;display:flex;}
+  canvas{display:block;width:100%;height:100%;min-height:420px;touch-action:manipulation;border-radius:6px;}
+  /* overlays */
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;background:rgba(8,12,34,.45);}
+  .overlay.hidden{display:none;}
+  h1.title{font-size:clamp(30px,7vw,52px);margin:0;line-height:1.25;text-shadow:0 3px 0 rgba(0,0,0,.35);cursor:pointer;user-select:none;padding:10px;}
+  h1.title .red{color:#ff8a80;}
+  .subtitle{font-size:clamp(14px,3.4vw,18px);opacity:.92;margin:0;}
+  .bigbtn{background:var(--accent);border-color:#ffb3ab;font-size:20px;padding:14px 34px;box-shadow:0 4px 0 rgba(0,0,0,.35);}
+  .note{font-size:12px;opacity:.65;margin:0;}
+  #endTitle{font-size:clamp(26px,6vw,42px);margin:0;text-shadow:0 3px 0 rgba(0,0,0,.35);}
+  #endText{font-size:clamp(14px,3.6vw,18px);margin:0;line-height:1.7;max-width:30em;}
+</style>
+</head>
+<body>
+  <div id="topbar">
+    <div id="hud">🎁 はいたつ <span id="hudCount">0 / 5</span></div>
+    <button class="iconbtn" id="soundBtn" aria-label="音のオン・オフ">🔊 音あり</button>
+    <button class="iconbtn" id="quitBtn" aria-label="タイトルへ戻る">⏹ やめる</button>
+  </div>
+  <div id="stageWrap">
+    <canvas id="game"></canvas>
+
+    <div class="overlay" id="titleScreen">
+      <h1 class="title" id="titleHeading">ぽよんの<span class="red">クリスマス</span></h1>
+      <p class="subtitle">ことしも 配達の ほうでございます( ʘ ө ʘ )</p>
+      <button class="bigbtn" id="startBtn">とびたつ</button>
+      <p class="note">ゆきの よるの おはなし</p>
+    </div>
+
+    <div class="overlay hidden" id="endScreen" style="background:rgba(20,16,40,.35);justify-content:flex-start;padding-top:clamp(28px,10vh,96px);overflow-y:auto;">
+      <h2 id="endTitle">メリークリスマス🎄</h2>
+      <p id="endText"></p>
+      <button class="bigbtn" id="againBtn">もういちど とぶ</button>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* ============================================================
+   ぽよんクリスマス — 配達ゲーム
+   話者メモ（吹き出しは必ず本人の位置に出す）:
+   - ぽよんのセリフ → ぽよんの頭上だけ
+   - 各家のふわもんのセリフ（眠そうなひとこと・お礼）→ その家のふわもんの頭上だけ
+   - 朝の掘り出しふわもんのセリフ → そのふわもんの頭上だけ
+   ============================================================ */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('stageWrap');
+const hudCount = document.getElementById('hudCount');
+const titleScreen = document.getElementById('titleScreen');
+const endScreen = document.getElementById('endScreen');
+const endText = document.getElementById('endText');
+
+let W = 800, H = 500, DPR = 1;
+function resize(){
+  const r = wrap.getBoundingClientRect();
+  W = Math.max(320, r.width);
+  H = Math.max(420, window.innerHeight - 70);
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+
+/* ---------- 音 ---------- */
+let soundOn = true, audioCtx = null;
+function ac(){
+  if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, dur, type, vol, when){
+  if(!soundOn) return;
+  const a = ac(); if(!a) return;
+  const t = a.currentTime + (when||0);
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type||'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol||0.12, t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function sndDrop(){ tone(700,0.25,'sine',0.06); tone(500,0.3,'sine',0.05,0.08); }
+function sndSuccess(){ [523,659,784,1046].forEach((f,i)=>tone(f,0.22,'triangle',0.12,i*0.09)); }
+function sndThud(){ tone(120,0.15,'sine',0.10); }
+function sndPop(){ tone(880,0.12,'triangle',0.10); tone(1174,0.16,'triangle',0.09,0.07); }
+function sndJingle(){ [784,659,784,659,784,1046].forEach((f,i)=>tone(f,0.18,'triangle',0.07,i*0.13)); }
+
+document.getElementById('soundBtn').addEventListener('click', function(e){
+  e.stopPropagation();
+  soundOn = !soundOn;
+  this.textContent = soundOn ? '🔊 音あり' : '🔇 音なし';
+  if(soundOn) ac();
+});
+
+/* ---------- ゲーム状態 ---------- */
+const TOTAL = 5;
+const HOUSE_COLORS = ['#7a4a3a','#3f5a78','#5d4a7a','#476b4f','#7a6242'];
+const HOUSE_GAP = 700; // 家と家の間隔（ワールド座標）
+const CHIMNEY_COUNTS = [1, 1, 2, 1, 2]; // 煙突の数：ポン ポン ポポン ポン ポポン
+
+let state = 'title'; // title | fly | dawn | morning | end
+let worldX = 0;              // スクロール量
+let time = 0;
+let poyon = { x: 0, y: 0, bob: 0 };
+let presents = [];           // 落下中 {x,y,vy,spin}（真下にまっすぐ落ちる）
+let houses = [];             // {wx, color, done, success, bubble, bubbleT, bubbleKind}
+let buried = [];             // 雪に埋もれた {x(画面/朝用), houseIdx}
+let delivered = 0;
+let passedHouses = 0;
+let dropCooldown = 0;
+let poyonBubble = '', poyonBubbleT = 0;
+let teachStage = 0;          // 場面内の物が教える進行
+let dawnT = 0;
+let endT = 0;                // クリア画面になってからの経過時間（右端のふわもんのセリフ用）
+let morning = null;          // 朝の場面データ
+let endShown = false;
+let snowflakes = [];
+
+function groundY(){ return H * 0.80; }
+
+function resetGame(toMorning){
+  worldX = 0; time = 0; presents = []; buried = []; delivered = 0; passedHouses = 0;
+  dropCooldown = 0; teachStage = 0; dawnT = 0; endT = 0; morning = null; endShown = false;
+  poyonBubble = ''; poyonBubbleT = 0;
+  houses = [];
+  for(let i=0;i<TOTAL;i++){
+    const nChim = CHIMNEY_COUNTS[i];
+    houses.push({
+      wx: W + 260 + i * HOUSE_GAP,
+      color: HOUSE_COLORS[i],
+      done:false, success:false,
+      chimneys: nChim, hits: new Array(nChim).fill(false),
+      bubble:'', bubbleT:0, bubbleKind:''
+    });
+  }
+  hudCount.textContent = '0 / ' + TOTAL;
+  if(toMorning){
+    // デバッグ用：配達済み3軒・埋没2個の状態で朝から
+    delivered = 3; passedHouses = 5;
+    houses.forEach((h,i)=>{ h.done = true; h.success = i < 3; h.hits = h.hits.map(()=> i < 3); });
+    buried = [{houseIdx:3},{houseIdx:4}];
+    hudCount.textContent = delivered + ' / ' + TOTAL;
+    startDawn();
+  } else {
+    state = 'fly';
+  }
+}
+
+function startDawn(){
+  state = 'dawn'; dawnT = 0; presents = [];
+}
+
+/* 朝の場面：埋もれたプレゼントをふわもんが掘り出す（ちゃんと表示する） */
+function startMorning(){
+  state = 'morning';
+  const n = buried.length;
+  const diggers = [];
+  // 埋没プレゼント1個につき掘るふわもん1匹
+  for(let i=0;i<n;i++){
+    const x = W * (0.18 + 0.64 * (n===1 ? 0.5 : i/(n-1)));
+    diggers.push({ x:x, presentX:x, phase:'dig', t: i*1.4, dug:false, bubble:'', bubbleT:0, hop:0 });
+  }
+  // 成功した家のふわもんも、プレゼントを抱えて並ぶ
+  const greeters = [];
+  for(let i=0;i<delivered;i++){
+    const x = W * (0.14 + 0.2*i);
+    greeters.push({ x: Math.min(x, W*0.9), bubble:'', bubbleT:0 });
+  }
+  morning = { diggers:diggers, greeters:greeters, t:0, allDugAt: -1, poyonLanded:false, dugTotal:n };
+  if(n===0){ morning.allDugAt = 1.2; }
+}
+
+/* ---------- 吹き出し（本人の位置に描く） ---------- */
+function drawBubble(x, y, text, align){
+  if(!text) return;
+  ctx.font = '700 14px "Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif';
+  const w = ctx.measureText(text).width + 22;
+  const h = 30;
+  let bx = x - w/2;
+  bx = Math.max(6, Math.min(W - w - 6, bx));
+  const by = y - h;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,252,240,0.96)';
+  ctx.strokeStyle = 'rgba(60,50,30,0.35)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(bx, by, w, h, 12); else ctx.rect(bx, by, w, h);
+  ctx.fill(); ctx.stroke();
+  // しっぽ
+  ctx.beginPath();
+  ctx.moveTo(x-6, by+h-1); ctx.lineTo(x+6, by+h-1); ctx.lineTo(x, by+h+8); ctx.closePath();
+  ctx.fillStyle = 'rgba(255,252,240,0.96)'; ctx.fill();
+  ctx.fillStyle = '#33302a';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + w/2, by + h/2 + 1);
+  ctx.restore();
+}
+function sayPoyon(text, dur){ poyonBubble = text; poyonBubbleT = dur || 2.4; }
+
+/* ---------- 描画部品 ---------- */
+function drawPoyon(x, y, scale, landed, smileMouth){
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  // 足（飛んでいるときは収納、着地時は出す）
+  if(landed){
+    ctx.fillStyle = '#f2d06b';
+    ctx.beginPath(); ctx.ellipse(-9, 20, 6, 4.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(9, 20, 6, 4.5, 0, 0, Math.PI*2); ctx.fill();
+  }
+  // 体：かなりうすいピンクの丸
+  ctx.fillStyle = '#fde8ec';
+  ctx.strokeStyle = 'rgba(180,120,130,0.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  // ほっぺ
+  ctx.fillStyle = 'rgba(244,150,160,0.55)';
+  ctx.beginPath(); ctx.arc(-12, 5, 4.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(12, 5, 4.5, 0, Math.PI*2); ctx.fill();
+  // 目と口（むすっと）
+  ctx.fillStyle = '#3a3230';
+  ctx.beginPath(); ctx.arc(-7, -2, 2.2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(7, -2, 2.2, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#3a3230'; ctx.lineWidth = 2; ctx.lineCap='round';
+  if(smileMouth){
+    // 口だけ笑っている顔（‿ の口）。目はそのまま
+    ctx.beginPath(); ctx.arc(0, 5, 4.6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.stroke();
+  }
+  // サンタ帽
+  ctx.fillStyle = '#e8483f';
+  ctx.beginPath();
+  ctx.moveTo(-19, -13); ctx.quadraticCurveTo(0, -26, 17, -15);
+  ctx.quadraticCurveTo(24, -26, 27, -30);
+  ctx.lineTo(14, -12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(27, -30, 5.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -13, 20, 5, 0, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawFuwamon(x, y, scale, opts){
+  opts = opts || {};
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  const sway = Math.sin(time*1.6 + x*0.05) * 2;
+  ctx.translate(sway*0.4, 0);
+  // ヒモ
+  ctx.strokeStyle = 'rgba(120,110,90,0.8)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(0, 16); ctx.quadraticCurveTo(3, 24, 0, 30); ctx.stroke();
+  // 体（風船）
+  ctx.fillStyle = opts.white ? '#f4f6ff' : '#ffe9a8';
+  ctx.strokeStyle = 'rgba(150,120,60,0.45)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 16, 17, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  // 結び目
+  ctx.fillStyle = opts.white ? '#dfe6ff' : '#f6c453';
+  ctx.beginPath(); ctx.moveTo(-4, 16); ctx.lineTo(4, 16); ctx.lineTo(0, 21); ctx.closePath(); ctx.fill();
+  // 眠そうな目（半分閉じ）
+  ctx.strokeStyle = '#4a4238'; ctx.lineWidth = 2; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-9, -2); ctx.quadraticCurveTo(-5.5, 0.5, -2, -2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(2, -2); ctx.quadraticCurveTo(5.5, 0.5, 9, -2); ctx.stroke();
+  // 口：小さい「へ」
+  ctx.beginPath(); ctx.moveTo(-3, 7); ctx.lineTo(0, 5); ctx.lineTo(3, 7); ctx.stroke();
+  if(opts.present){
+    // プレゼントを抱える
+    drawPresentShape(-2, 26, 0.8);
+  }
+  ctx.restore();
+}
+function drawPresentShape(x, y, s){
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#e8483f';
+  ctx.strokeStyle = 'rgba(120,20,20,0.5)'; ctx.lineWidth = 1.5;
+  ctx.fillRect(-10, -8, 20, 17); ctx.strokeRect(-10, -8, 20, 17);
+  ctx.fillStyle = '#f6c453';
+  ctx.fillRect(-2.5, -8, 5, 17);
+  ctx.fillRect(-11, -11, 22, 5); ctx.strokeRect(-11, -11, 22, 5);
+  ctx.fillRect(-2.5, -11, 5, 5);
+  ctx.restore();
+}
+function drawHouse(h, sx){
+  const gy = groundY();
+  const hw = 150, hh = 105;
+  const hx = sx - hw/2, hy = gy - hh;
+  ctx.save();
+  // 本体
+  ctx.fillStyle = h.color;
+  ctx.fillRect(hx, hy, hw, hh);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2; ctx.strokeRect(hx, hy, hw, hh);
+  // 屋根（雪つき）
+  ctx.fillStyle = '#5a3b32';
+  ctx.beginPath(); ctx.moveTo(hx-12, hy); ctx.lineTo(hx+hw/2, hy-38); ctx.lineTo(hx+hw+12, hy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(hx-12, hy); ctx.lineTo(hx+hw/2, hy-38); ctx.lineTo(hx+hw+12, hy);
+  ctx.lineTo(hx+hw+4, hy-6); ctx.lineTo(hx+hw/2, hy-30); ctx.lineTo(hx-4, hy-6); ctx.closePath();
+  ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+  // 煙突（1つ or 2つ。2つの家は家の右側に引っ付けて2本並べる。
+  // 中心間隔27px＝飛行速度118px/s × 連打間隔約0.23秒で、
+  // 「ポポン」と2回タップすると1発目・2発目がそれぞれの煙突の真上に来る距離。
+  // 単煙突は従来どおり0.68（左の旗がタイミングの目印として機能する配置を維持））
+  const chimFracs = h.chimneys === 2 ? [0.56, 0.74] : [0.68];
+  const roofYAt = function(x){
+    const peakX = hx + hw/2, half = hw/2 + 12;
+    if(x <= peakX) return hy - 38 * (x - (hx - 12)) / half;
+    return hy - 38 + 38 * (x - peakX) / half;
+  };
+  h.chimneyScreens = chimFracs.map(function(fr){
+    const chimX = hx + hw*fr;
+    const roofY = roofYAt(chimX + 10);
+    const chimTop = roofY - 20;
+    ctx.fillStyle = '#8a5a4a'; ctx.fillRect(chimX, chimTop, 20, (roofY + 12) - chimTop);
+    ctx.fillStyle = '#fff'; ctx.fillRect(chimX-2, chimTop-4, 24, 7);
+    // 煙
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for(let i=0;i<3;i++){
+      const ph = (time*0.5 + i*0.33 + fr) % 1;
+      ctx.beginPath(); ctx.arc(chimX+10, chimTop - 8 - ph*30, 5 + ph*6, 0, Math.PI*2); ctx.fill();
+    }
+    return { x: chimX + 10, top: chimTop - 2, w: 24 };
+  });
+  h.chimneyScreen = h.chimneyScreens[0];
+  // 窓（あたたかい光）
+  ctx.fillStyle = '#ffd76e';
+  ctx.fillRect(hx+18, hy+30, 26, 26); ctx.fillRect(hx+hw-44, hy+30, 26, 26);
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.strokeRect(hx+18, hy+30, 26, 26); ctx.strokeRect(hx+hw-44, hy+30, 26, 26);
+  // ドア
+  ctx.fillStyle = '#4a3226'; ctx.fillRect(hx+hw/2-13, hy+52, 26, hh-52);
+  // 旗：静かな飾り（なびかない）
+  const poleX = hx + 16, poleTop = hy - 52;
+  ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(poleX, hy-6); ctx.lineTo(poleX, poleTop); ctx.stroke();
+  ctx.fillStyle = '#e8483f';
+  ctx.beginPath();
+  ctx.moveTo(poleX, poleTop);
+  ctx.lineTo(poleX + 16, poleTop + 5);
+  ctx.lineTo(poleX, poleTop + 11);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  return { hx:hx, hy:hy, hw:hw, hh:hh };
+}
+function drawTree(x, swayBase){
+  const gy = groundY();
+  ctx.save(); ctx.translate(x, gy);
+  ctx.fillStyle = '#5a4230'; ctx.fillRect(-3, -14, 6, 14);
+  ctx.fillStyle = '#2e5d43';
+  for(let i=0;i<3;i++){
+    const wdt = 34 - i*8, yy = -12 - i*16;
+    ctx.beginPath(); ctx.moveTo(-wdt/2, yy); ctx.lineTo(0, yy-20); ctx.lineTo(wdt/2, yy); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(0, -62, 4, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+// 家のふわもんの眠そうなひとこと（風には触れない）
+const SLEEPY_PHRASES = [
+  'ねむい…まだかな…',
+  'まってる…ねむい…',
+  'プレゼント…たのしみ…ねむい…',
+  'すやすや…はっ、まってた…',
+  'ねむい…けど おきてる…'
+];
+
+/* ---------- 更新 ---------- */
+function dropPresent(){
+  if(state !== 'fly' || dropCooldown > 0) return;
+  dropCooldown = 0.16; // 連打（ポポン）が効く間隔
+  presents.push({ x: poyon.x, y: poyon.y + 18, vy: 20, spin: 0 });
+  sndDrop();
+}
+
+function update(dt){
+  time += dt;
+  if(poyonBubbleT > 0) poyonBubbleT -= dt;
+  if(dropCooldown > 0) dropCooldown -= dt;
+
+  // 雪
+  if(snowflakes.length < 70 && Math.random() < 0.4){
+    snowflakes.push({ x: Math.random()*W, y: -6, s: 1+Math.random()*2.2, v: 22+Math.random()*26, ph: Math.random()*6 });
+  }
+  snowflakes.forEach(f=>{ f.y += f.v*dt; f.x += Math.sin(time+f.ph)*8*dt; });
+  snowflakes = snowflakes.filter(f=> f.y < groundY()+6);
+
+  if(state === 'fly'){
+    const speed = 118;
+    worldX += speed * dt;
+    poyon.x = W * 0.30;
+    poyon.bob += dt * 2.2;
+    poyon.y = H * 0.26 + Math.sin(poyon.bob) * 9;
+
+    // 場面の物が教える：開始直後はぽよん本人が言い、家が近づくとふわもん本人が眠そうにひとこと言う
+    if(teachStage === 0 && time > 0.7){ sayPoyon('タップで プレゼント おとすよ', 2.8); teachStage = 1; }
+    // 1軒目が近づいたら、ぽよん本人が「えんとつをねらう」ことを教える（最初の教えが終わる頃にずらす）
+    if(teachStage === 1 && houses.length && !houses[0].done && typeof houses[0].screenX === 'number' && houses[0].screenX < W * 0.78){
+      sayPoyon('えんとつを ねらって おとすよ', 2.8); teachStage = 2;
+    }
+
+    houses.forEach((h, idx)=>{
+      const sx = h.wx - worldX;
+      h.screenX = sx;
+      if(!h.done && sx < W + 190 && sx > W*0.35 && h.bubbleT <= 0 && h.bubbleKind !== 'sleepy'){
+        // 煙突2つの家は、ふわもん本人が「ふたつある」ことをその場で教える
+        h.bubble = h.chimneys === 2 ? 'えんとつ ふたつ あるよー' : SLEEPY_PHRASES[idx % SLEEPY_PHRASES.length];
+        h.bubbleKind = 'sleepy'; h.bubbleT = 3.2;
+      }
+      if(h.bubbleT > 0) h.bubbleT -= dt;
+      // 通り過ぎた
+      if(!h.done && sx < -130){
+        h.done = true; passedHouses++;
+        if(!h.success && h.hits.some(Boolean)){
+          // 煙突2つの家で片方だけ入った場合も、入った分は届いたことにする
+          h.success = true; delivered++;
+          hudCount.textContent = delivered + ' / ' + TOTAL;
+        }
+        if(!h.success){ /* 外れても怒られない。雪に埋もれた分は朝に掘る */ }
+        if(passedHouses >= TOTAL){
+          setTimeout(()=>{ if(state==='fly') startDawn(); }, 600);
+        }
+      }
+    });
+
+    // プレゼント落下
+    const gy = groundY();
+    presents.forEach(p=>{
+      p.vy += 300 * dt;
+      p.y += p.vy * dt;
+      p.spin += dt * 2;
+      // 真下にまっすぐ落ちるだけ。前への勢いも、煙突への吸い寄せもなし。
+      // 煙突2つの家でも同じ：ぽよんが煙突の上を通るタイミングで落とせば入る。
+    });
+    presents = presents.filter(p=>{
+      // 煙突判定（煙突ごとに判定。2つある家は両方入れて成功）
+      for(const h of houses){
+        if(h.success || !h.chimneyScreens) continue;
+        for(let ci=0; ci<h.chimneyScreens.length; ci++){
+          if(h.hits[ci]) continue;
+          const c = h.chimneyScreens[ci];
+          if(Math.abs(p.x - c.x) < c.w/2 + 4 && p.y >= c.top - 4 && p.y <= c.top + 16){
+            h.hits[ci] = true;
+            if(h.hits.every(Boolean)){
+              h.success = true; h.done = true; delivered++; passedHouses++;
+              hudCount.textContent = delivered + ' / ' + TOTAL;
+              if(passedHouses >= TOTAL){
+                setTimeout(()=>{ if(state==='fly') startDawn(); }, 600);
+              }
+              h.bubble = 'ありがとぅー！'; h.bubbleKind = 'thanks'; h.bubbleT = 2.6;
+              sayPoyon(h.chimneys === 2 ? 'ポポン！やったー' : 'やったー', 1.4);
+              sndSuccess();
+            } else {
+              // 1つ目が入った：ふわもん本人が「もうひとつ」をその場で教える
+              h.bubble = 'もう ひとつ！'; h.bubbleKind = 'onemore'; h.bubbleT = 2.2;
+              sndPop();
+            }
+            return false;
+          }
+        }
+      }
+      // 雪に落ちたら埋もれる（シュール演出）
+      if(p.y >= gy - 6){
+        buried.push({ houseIdx: -1 });
+        sndThud();
+        // 近くの家のふわもんが自分の吹き出しでひとこと
+        let nearest = null, nd = 1e9;
+        houses.forEach(h=>{ const d = Math.abs((h.screenX||9999) - p.x); if(d<nd){ nd=d; nearest=h; } });
+        if(nearest && nd < 260 && nearest.bubbleKind !== 'thanks'){
+          nearest.bubble = 'ゆきに うもれた…'; nearest.bubbleKind = 'snow'; nearest.bubbleT = 2.2;
+        }
+        // 埋もれたプレゼントは飛行画面には残さない（その場で消える。朝の掘り出しで表示する）
+        return false;
+      }
+      return p.x > -40 && p.x < W + 60;
+    });
+  }
+  else if(state === 'dawn'){
+    dawnT += dt;
+    poyon.x = W * 0.30; poyon.y = H*0.26 + Math.sin(time*2.2)*9;
+    if(dawnT > 2.2) startMorning();
+  }
+  else if(state === 'morning' && morning){
+    morning.t += dt;
+    let allDug = true;
+    morning.diggers.forEach((d, i)=>{
+      d.t -= dt;
+      if(d.phase === 'dig'){
+        allDug = false;
+        d.hop = Math.abs(Math.sin(time*7 + i)) * 6;
+        if(d.t <= -2.2){
+          d.phase = 'dug'; d.dug = true; d.bubble = i % 2 ? 'ほれたー！' : 'あった あった！'; d.bubbleT = 2.4;
+          sndPop();
+        } else if(d.t < 0 && !d.said){
+          d.said = true; d.bubble = 'ほるほる…'; d.bubbleT = 1.6;
+        }
+      }
+      if(d.bubbleT > 0) d.bubbleT -= dt;
+    });
+    morning.greeters.forEach((g,i)=>{
+      if(morning.t > 1 + i*0.8 && !g.said){ g.said = true; g.bubble = 'ありがとぅー'; g.bubbleT = 2.6; }
+      if(g.bubbleT > 0) g.bubbleT -= dt;
+    });
+    if(allDug && morning.allDugAt < 0) morning.allDugAt = morning.t;
+    if(morning.allDugAt > 0 && morning.t > morning.allDugAt + 2.6 && !endShown){
+      endShown = true; state = 'end'; endT = 0;
+      sndJingle();
+      const dug = morning.dugTotal;
+      if(delivered > 0 && dug > 0){
+        endText.textContent = 'えんとつ配達 ' + delivered + '軒。ゆきに埋もれた ' + dug + '個は、朝に みんなで ほりだしました。ぜんぶ ちゃんと とどきました( ʘ ө ʘ )';
+      } else if(delivered > 0){
+        endText.textContent = 'えんとつ配達 ' + delivered + '軒。ゆきに埋もれた分は ありませんでした。ぜんぶ ちゃんと とどきました( ʘ ө ʘ )';
+      } else if(dug > 0){
+        endText.textContent = 'えんとつは 0軒でしたが、ゆきに埋もれた ' + dug + '個は、朝に みんなで ほりだして わたりました( ʘ ө ʘ )';
+      } else {
+        endText.textContent = 'プレゼントは ぜんぶ そらを とんでいきました。ふわもんは 朝まで まっています( ʘ ө ʘ )';
+      }
+      endScreen.classList.remove('hidden');
+    }
+  }
+  else if(state === 'end' && morning){
+    // クリア画面：右端のふわもん（成功組のいちばん右）だけが、自分の吹き出しで
+    // 「ありがとぅー」と言ったあと、間をおいて「ねむいー」と言う
+    endT += dt;
+    morning.greeters.forEach(g=>{ if(g.bubbleT > 0) g.bubbleT -= dt; });
+    const last = morning.greeters[morning.greeters.length - 1];
+    if(last){
+      if(endT >= 0.5 && endT < 2.7){ last.bubble = 'ありがとぅー'; last.bubbleT = 0.25; }
+      else if(endT >= 2.7 && endT < 3.9){ last.bubbleT = 0; }
+      else if(endT >= 3.9 && endT < 6.5){ last.bubble = 'ねむいー'; last.bubbleT = 0.25; }
+    }
+  }
+}
+
+/* ---------- 描画 ---------- */
+function skyColor(){
+  if(state === 'dawn'){
+    const k = Math.min(1, dawnT/2.2);
+    return [11 + 70*k, 18 + 60*k, 48 + 40*k];
+  }
+  if(state === 'morning' || state === 'end') return [96, 120, 165];
+  return [11, 18, 48];
+}
+function draw(){
+  const c = skyColor();
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, 'rgb('+c[0]+','+c[1]+','+c[2]+')');
+  grad.addColorStop(1, 'rgb('+(c[0]+22)+','+(c[1]+26)+','+(c[2]+52)+')');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+  const gy = groundY();
+
+  // 星（夜だけ）
+  if(state === 'fly' || state === 'title'){
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for(let i=0;i<46;i++){
+      const sx = (i*97.3) % W, sy = (i*57.7) % (gy*0.62);
+      const tw = 0.5 + 0.5*Math.sin(time*2 + i);
+      ctx.globalAlpha = 0.3 + 0.6*tw;
+      ctx.fillRect(sx, sy, 2.2, 2.2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 月 / 朝日
+  ctx.fillStyle = (state==='morning'||state==='end') ? '#ffd76e' : '#f7f3d8';
+  ctx.beginPath(); ctx.arc(W*0.84, H*0.15, state==='fly'?22:28, 0, Math.PI*2); ctx.fill();
+  if(state==='fly'){
+    ctx.fillStyle = 'rgb(11,18,48)';
+    ctx.beginPath(); ctx.arc(W*0.84+10, H*0.15-5, 19, 0, Math.PI*2); ctx.fill();
+  }
+
+  // 遠くの丘と雪原
+  ctx.fillStyle = '#eef3fb';
+  ctx.beginPath();
+  ctx.moveTo(0, gy);
+  for(let x=0;x<=W;x+=40) ctx.lineTo(x, gy - 8 - Math.sin((x+ (state==='fly'?worldX*0.3:0))*0.01)*7);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#dde8f7'; ctx.fillRect(0, gy+16, W, H-gy);
+
+  // 木（静かな飾り）
+  const treeOff = state==='fly' ? worldX : 0;
+  for(let i=0;i<7;i++){
+    const tx = ((i*260 - (treeOff % 260)) + W + 260) % (W+120) - 60;
+    if(state==='fly') drawTree(tx, i*1.7);
+  }
+  if(state!=='fly'){ [W*0.06, W*0.94].forEach((tx,i)=>drawTree(tx, i*2.1)); }
+
+  if(state === 'fly'){
+    // 家々
+    houses.forEach(h=>{
+      const sx = h.wx - worldX;
+      if(sx < -190 || sx > W + 190) { h.chimneyScreen = null; h.chimneyScreens = null; return; }
+      drawHouse(h, sx);
+      // 家のふわもん（ドア前）：本人の吹き出しはここ
+      const fx = sx + 52, fy = gy - 34;
+      drawFuwamon(fx, fy, 0.95, { present: h.success });
+      if(h.bubbleT > 0) drawBubble(fx, fy - 34, h.bubble);
+      if(h.success){
+        ctx.fillStyle = '#7ee2a0';
+        ctx.font = '700 15px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('✓ とどいた', sx, gy + 26);
+      }
+    });
+    // 落下中プレゼント
+    presents.forEach(p=>{ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(p.spin)*0.25); drawPresentShape(0,0,1); ctx.restore(); });
+    // ぽよん
+    drawPoyon(poyon.x, poyon.y, 1, false);
+    if(poyonBubbleT > 0) drawBubble(poyon.x, poyon.y - 34, poyonBubble);
+    // 進み具合
+    ctx.fillStyle = 'rgba(255,247,230,0.9)';
+    ctx.font = '700 14px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('とおりすぎた家 ' + passedHouses + ' / ' + TOTAL, 12, 24);
+  }
+  else if(state === 'dawn'){
+    drawPoyon(poyon.x, poyon.y, 1, false);
+    ctx.fillStyle = 'rgba(255,247,230,0.95)';
+    ctx.font = '700 clamp(18px,4vw,24px) sans-serif';
+    ctx.font = '700 22px "Hiragino Maru Gothic ProN",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('…よが あけてきました', W/2, H*0.5);
+  }
+  else if(state === 'morning' || state === 'end'){
+    // 朝：雪原に埋もれたプレゼントと、掘るふわもんたち（ちゃんと表示）
+    // 説明文は画面の真ん中に白文字。掘り終わったら消す
+    if(state === 'morning' && morning.allDugAt < 0){
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(20,30,60,0.55)'; ctx.shadowBlur = 6;
+      ctx.font = '700 ' + (W < 480 ? 17 : 22) + 'px "Hiragino Maru Gothic ProN",sans-serif'; ctx.textAlign='center';
+      ctx.fillText('あさ。うもれた プレゼントを ほりだしています', W/2, H*0.5);
+      ctx.restore();
+    }
+    // 成功組ふわもん（プレゼント抱え）
+    morning.greeters.forEach((g,i)=>{
+      const gy2 = gy + 34 + (i%2)*26;
+      drawFuwamon(g.x, gy2 - 30, 1, { present:true });
+      if(g.bubbleT > 0) drawBubble(g.x, gy2 - 64, g.bubble);
+    });
+    // 掘り出し組
+    morning.diggers.forEach((d,i)=>{
+      const baseY = gy + 58;
+      // 雪の山 / 穴
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(d.presentX, baseY+8, 34, 11, 0, 0, Math.PI*2); ctx.fill();
+      if(!d.dug){
+        // 最初は完全に埋もれて見えない。掘り進めるにつれて少しずつ顔を出す
+        const prog = Math.max(0, Math.min(1, -d.t / 2.2));
+        if(prog > 0.04){
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(d.presentX - 16, baseY + 10 - prog * 24, 32, 26);
+          ctx.clip();
+          drawPresentShape(d.presentX, baseY + 2, 0.7);
+          ctx.restore();
+        }
+        // 掘る雪しぶき
+        if(d.t < 0){
+          ctx.fillStyle = '#fff';
+          for(let k=0;k<4;k++){
+            const a = time*9 + k*1.7;
+            ctx.beginPath(); ctx.arc(d.presentX + Math.cos(a)*20, baseY - 4 - Math.abs(Math.sin(a))*12, 3, 0, Math.PI*2); ctx.fill();
+          }
+        }
+      } else {
+        // 掘り出したら地面のアイコンは残さない（ふわもんが抱えて持っていく）
+        ctx.fillStyle = '#2e7d4f'; ctx.font = '700 14px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('✓ ほりだした', d.presentX, baseY + 26);
+      }
+      drawFuwamon(d.x + 44, baseY - 26 - (d.dug?0:d.hop), 1, { present: d.dug });
+      if(d.bubbleT > 0) drawBubble(d.x + 44, baseY - 60 - (d.dug?0:d.hop), d.bubble);
+    });
+    // ぽよん着地してお祝い
+    const px = W*0.5, py = gy - 24;
+    drawPoyon(px, py, 1.05, true, state==='end');
+    if(state==='end') drawBubble(px, py - 36, 'みんな よろこんでる〜');
+    // クリスマスツリー
+    ctx.save(); ctx.translate(W*0.5 + 90, gy + 6);
+    ctx.fillStyle = '#5a4230'; ctx.fillRect(-4,-14,8,14);
+    ctx.fillStyle = '#2e7d4f';
+    for(let i=0;i<3;i++){ const wdt=64-i*14, yy=-12-i*22;
+      ctx.beginPath(); ctx.moveTo(-wdt/2,yy); ctx.lineTo(0,yy-26); ctx.lineTo(wdt/2,yy); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = '#f6c453';
+    [[-14,-30],[12,-44],[0,-62],[-8,-76]].forEach(p=>{ ctx.beginPath(); ctx.arc(p[0],p[1],3.4,0,Math.PI*2); ctx.fill(); });
+    ctx.font='14px sans-serif'; ctx.textAlign='center'; ctx.fillText('⭐', 0, -92);
+    ctx.restore();
+  }
+
+  // 雪（手前）
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  snowflakes.forEach(f=>{ ctx.beginPath(); ctx.arc(f.x, f.y, f.s*0.8, 0, Math.PI*2); ctx.fill(); });
+}
+
+/* ---------- ループ ---------- */
+let lastTs = 0;
+function loop(ts){
+  const dt = Math.min(0.05, (ts - lastTs)/1000 || 0.016);
+  lastTs = ts;
+  if(state !== 'title') update(dt);
+  else { time += dt; }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 入力 ---------- */
+canvas.addEventListener('pointerdown', function(e){
+  e.preventDefault();
+  ac();
+  dropPresent();
+});
+window.addEventListener('keydown', function(e){
+  if(e.code === 'Space'){ e.preventDefault(); ac(); dropPresent(); }
+});
+document.getElementById('startBtn').addEventListener('click', function(){
+  ac(); sndJingle();
+  titleScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  resetGame(false);
+});
+document.getElementById('againBtn').addEventListener('click', function(){
+  ac();
+  endScreen.classList.add('hidden');
+  resetGame(false);
+});
+document.getElementById('quitBtn').addEventListener('click', function(){
+  state = 'title';
+  endScreen.classList.add('hidden');
+  titleScreen.classList.remove('hidden');
+});
+
+/* 隠しデバッグ：タイトル見出し5回タップで朝の場面から */
+let titleTaps = 0, titleTapTimer = null;
+document.getElementById('titleHeading').addEventListener('click', function(){
+  titleTaps++;
+  clearTimeout(titleTapTimer);
+  titleTapTimer = setTimeout(()=>{ titleTaps = 0; }, 1600);
+  if(titleTaps >= 5){
+    titleTaps = 0;
+    ac();
+    titleScreen.classList.add('hidden');
+    endScreen.classList.add('hidden');
+    resetGame(true);
+  }
+});
+
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
