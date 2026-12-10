@@ -404,26 +404,6 @@ for (const [x, z, c] of [[1.4, 1.6, 0xe88ca0], [9.2, -0.8, 0xf2d38a], [-1.6, -4.
   cyl(0.05, 0.05, 0.4, M(0x4d9e57), x, 0.75, z, scene, 6);
 }
 
-// ---- ドット絵のお客様 ----
-const visitor = new THREE.Group();
-scene.add(visitor);
-{
-  const skin = M(0xf2c9a0), shirt = M(0x4b7fd9), pants = M(0x5a4a8c), hair = M(0x3a6ea5);
-  box(0.5, 0.55, 0.3, shirt, 0, 0.85, 0, visitor);
-  box(0.46, 0.46, 0.42, skin, 0, 1.36, 0, visitor);
-  box(0.5, 0.2, 0.46, hair, 0, 1.62, 0, visitor);
-  box(0.09, 0.09, 0.05, M(0x26221e), -0.11, 1.38, 0.22, visitor);
-  box(0.09, 0.09, 0.05, M(0x26221e), 0.11, 1.38, 0.22, visitor);
-  box(0.2, 0.55, 0.24, pants, -0.13, 0.28, 0, visitor);
-  box(0.2, 0.55, 0.24, pants, 0.13, 0.28, 0, visitor);
-}
-const waypoints = [
-  [-5.2, 3.4], [-2.2, 3.2], [1.8, 4.6], [3.4, 1.2],
-  [5.4, 1.6], [2.6, -0.8], [-0.6, 1.4], [-3.4, 4.2]
-];
-let wpIndex = 0;
-visitor.position.set(-5.2, 0.78, 3.4);
-
 // ---- 動き ----
 function resize() {
   const w = container.clientWidth, h = container.clientHeight;
@@ -456,20 +436,6 @@ function animate() {
     k.g.position.set(Math.cos(a) * k.r, 0.2, Math.sin(a) * k.r);
     k.g.rotation.y = -a - (k.sp > 0 ? 0 : Math.PI);
   }
-
-  const target = waypoints[wpIndex];
-  const dx = target[0] - visitor.position.x;
-  const dz = target[1] - visitor.position.z;
-  const dist = Math.hypot(dx, dz);
-  if (dist < 0.15) {
-    wpIndex = (wpIndex + 1) % waypoints.length;
-  } else {
-    const sp = 1.35;
-    visitor.position.x += dx / dist * sp * 0.016;
-    visitor.position.z += dz / dist * sp * 0.016;
-    visitor.rotation.y = Math.atan2(dx, dz);
-  }
-  visitor.position.y = 0.78 + Math.abs(Math.sin(t * 7)) * 0.07;
 
   controls.update();
   renderer.render(scene, camera);
