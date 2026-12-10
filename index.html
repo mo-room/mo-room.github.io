@@ -24,6 +24,11 @@
     line-height: 0;
   }
   .room img { width: 100%; display: block; }
+  .part {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+  }
   .spot {
     position: absolute;
     display: flex; align-items: center; justify-content: center;
@@ -96,6 +101,10 @@
 
   <div class="room">
     <img src="room.webp" alt="もるーむ商店の店内">
+    <!-- 足し部品（気分で改装：ここに部品を足したり差し替えたりします） -->
+    <img class="part" src="cat.png" alt="" style="left:46%;top:72%;width:8.5%">
+    <img class="part" src="sign.png" alt="" style="left:67.5%;top:80%;width:8.5%">
+    <img class="part" src="flower.png" alt="" style="left:55.5%;top:74%;width:7.5%">
     <button class="spot" style="left:63%;top:16%" onclick="say('時計は、だいたい合っております')">🕰</button>
     <a class="spot" style="left:20%;top:29%" href="https://muse.ai/s/poyonzhan-i-hz6xzqxd9xtxlyxl/ZanAb9mHg62K7djJATXQnQQ1mRq2Baz5qCenbrj2zIM">🔮</a>
     <button class="spot" style="left:50%;top:38%" onclick="say('匙加減でございます')">🤖</button>
