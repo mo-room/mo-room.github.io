@@ -329,7 +329,44 @@
     }
     return null;
   }
+
+  // お客さんの名前（その人の端末にだけ覚える）
+  var visitorName = null;
+  var visitCount = 0;
+  try {
+    visitorName = localStorage.getItem('clerk-visitor-name');
+    var lastVisit = parseInt(localStorage.getItem('clerk-last-visit') || '0', 10);
+    if (lastVisit && Date.now() - lastVisit > 3 * 24 * 60 * 60 * 1000) {
+      // 3日来ないと忘れる
+      visitorName = null;
+      localStorage.removeItem('clerk-visitor-name');
+      localStorage.setItem('clerk-visit-count', '0');
+    }
+    visitCount = parseInt(localStorage.getItem('clerk-visit-count') || '0', 10) + 1;
+    localStorage.setItem('clerk-visit-count', String(visitCount));
+    localStorage.setItem('clerk-last-visit', String(Date.now()));
+  } catch (e) {}
+  function knowsFace() { return visitorName && visitCount >= 5; }
+  function nameReply(text) {
+    var m = text.match(/(?:ぼくは|僕は|わたしは|私は|名前は|なまえは)([ぁ-んァ-ヶ一-龠a-zA-Z]{1,10})(?:です|だよ|だ|。|！|!|$)/);
+    if (m) {
+      visitorName = m[1];
+      try { localStorage.setItem('clerk-visitor-name', visitorName); } catch (e) {}
+      return knowsFace()
+        ? visitorName + 'サン、覚エマシタ。'
+        : '承知イタシマシタ。顔ヲ覚エルマデ、少々オ時間ヲ。';
+    }
+    if (/名前|なまえ/.test(text) && visitorName) {
+      return knowsFace()
+        ? visitorName + 'サンデゴザイマス。'
+        : 'マダ顔ヲ覚エテオリマセン。アト' + (5 - visitCount) + '回ホド。';
+    }
+    return null;
+  }
   function clerkReply(text) {
+    if (/こんにちは|こんばんは|おはよう|やあ|はじめまして/.test(text) && knowsFace()) {
+      return visitorName + 'サン、イラッシャイマセ。';
+    }
     var words = Object.keys(learnedWords);
     if (/覚えた|いくつ|何個|なんこ/.test(text)) {
       return 'イマ、' + words.length + '個ノ言葉ヲ覚エテオリマス。';
@@ -359,7 +396,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = quizReply(text);
+    var reply = nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
