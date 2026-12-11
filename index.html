@@ -349,6 +349,23 @@
     .then(function(r) { return r.json(); })
     .then(function(data) { if (data) passphrase = data; })
     .catch(function() {});
+  var dailyPitches = [
+    '本日ノ売リ込ミハ『クイズ出し逃げ』デゴザイマス。出題ノ者ヲ追イカケテ捕マエル、新作デゴザイマス。',
+    '本日ノ売リ込ミハ『半ギュラ直樹』デゴザイマス。店主ノ自信作デゴザイマス。',
+    '本日ノ売リ込ミハ『ぽよんすごろく』デゴザイマス。とにかく、眠イ一品デゴザイマス。',
+    '本日ノ売リ込ミハ『ぽよんのクリスマス』デゴザイマス。むかつくケド、もう一回。',
+    '本日ノ売リ込ミハ『ぽよんころがりレース』デゴザイマス。眠ソウナふわもんト競イマス。',
+    '本日ノ売リ込ミハ『ぽよんのゆるさんぽ』デゴザイマス。夕方ノ散歩デゴザイマス。',
+    '本日ノ売リ込ミハ新聞デゴザイマス。カウンター右端ノ新聞スタンドヲ御覧クダサイ。'
+  ];
+  function greetingReply(text) {
+    if (!/こんにちは|こんばんは|おはよう|やあ|どうも|はじめまして|ただいま|お邪魔|おじゃま|hello|hi/i.test(text)) return null;
+    var h = new Date().getHours();
+    var greet = h < 11 ? 'オハヨウゴザイマス' : (h >= 17 ? 'コンバンハ' : 'コンニチハ');
+    var day = Math.floor(Date.now() / 86400000);
+    var pitch = dailyPitches[day % dailyPitches.length];
+    return greet + '。イラッシャイマセ。' + pitch;
+  }
   function pictureReply(text) {
     if (/絵/.test(text) && /ミニチュア|模型|テーブル/.test(text)) {
       if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
@@ -514,7 +531,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = pictureReply(text) || newspaperReply(text) || nameReply(text) || quizReply(text);
+    var reply = pictureReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
