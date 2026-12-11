@@ -115,6 +115,7 @@
     opacity: 0;
     transition: opacity 0.6s;
     box-shadow: 0 2px 8px rgba(20, 14, 8, 0.35);
+    white-space: pre-line;
   }
   .room .bubble::before { display: none; }
   h2 {
@@ -211,14 +212,14 @@
       document.getElementById('room-img').src = 'room-evening.webp';
     }
   })();
-  function say(text) {
+  function say(text, ms) {
     var bubble = document.getElementById('bot-bubble');
     bubble.textContent = text;
     bubble.style.opacity = '1';
     clearTimeout(window._bubbleHide);
     window._bubbleHide = setTimeout(function() {
       bubble.style.opacity = '0';
-    }, 10000);
+    }, ms || 10000);
   }
 
   function toggleShelf() {
@@ -295,6 +296,39 @@
     });
     return found;
   }
+
+  // 店番のクイズ（棚の問題プールから出題）
+  var quizPool = [];
+  var currentQuiz = null;
+  fetch(CLERK_DB + '/clerk/quiz.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (data) quizPool = data; })
+    .catch(function() {});
+  function quizReply(text) {
+    if (currentQuiz) {
+      var idx = -1;
+      var num = text.match(/^[1-4１-４]$/);
+      if (num) idx = '1234１２３４'.indexOf(num[0]) % 4;
+      currentQuiz.c.forEach(function(choice, i) {
+        if (text.indexOf(choice) >= 0) idx = i;
+      });
+      if (idx >= 0) {
+        var q = currentQuiz;
+        currentQuiz = null;
+        if (idx === q.a) return '正解デゴザイマス。' + q.e;
+        return '残念、正解ハ「' + q.c[q.a] + '」デゴザイマス。' + q.e;
+      }
+      return null;
+    }
+    if (/クイズ/.test(text) && !/出し逃げ/.test(text) && quizPool.length) {
+      currentQuiz = quizPool[Math.floor(Math.random() * quizPool.length)];
+      var lines = currentQuiz.c.map(function(choice, i) {
+        return (i + 1) + '. ' + choice;
+      });
+      return currentQuiz.q + '\n' + lines.join('\n');
+    }
+    return null;
+  }
   function clerkReply(text) {
     var words = Object.keys(learnedWords);
     if (/覚えた|いくつ|何個|なんこ/.test(text)) {
@@ -325,10 +359,13 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = newWords.length
-      ? newWords[0] + '、覚エマシタ。'
-      : clerkReply(text);
-    say(reply);
+    var reply = quizReply(text);
+    if (!reply) {
+      reply = newWords.length
+        ? newWords[0] + '、覚エマシタ。'
+        : clerkReply(text);
+    }
+    say(reply, currentQuiz ? 60000 : 10000);
     var clerk = document.createElement('div');
     clerk.textContent = '店番の者：' + reply;
     log.appendChild(clerk);
