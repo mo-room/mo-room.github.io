@@ -192,6 +192,7 @@
   </div>
   <div class="shelf-window" id="shelf-window">
     <div class="shelf-title">棚のゲーム</div>
+    <a class="game" href="quiz.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#c9a227"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#f7efda"/><text x="20" y="24" font-size="15" text-anchor="middle">❓</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">クイズ出し逃げ<small>新入荷。出題の者を追いかけて捕まえる</small></span></a>
     <a class="game" href="naoki.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#5a6b7d"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#dfe7ee"/><text x="20" y="24" font-size="15" text-anchor="middle">💼</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">半ギュラ直樹<small>AIに仕事を持っていかれないよう戦う、令和の銀行員のゲーム</small></span></a>
     <a class="game" href="christmas.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#b03a3a"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#f6e8d8"/><text x="20" y="24" font-size="15" text-anchor="middle">🎄</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">ぽよんのクリスマス<small>むかつくけど、もう一回。</small></span></a>
     <a class="game" href="yurusanpo.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#d98a4b"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#fbeed9"/><text x="20" y="24" font-size="15" text-anchor="middle">🌇</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">ぽよんのゆるさんぽ<small>夕方の散歩</small></span></a>
@@ -233,7 +234,7 @@
   }
 
   var clerkRules = [
-    [/こんにちは|こんばんは|おはよう|やあ|はじめまして/, 'イラッシャイマセ。モルーム商店デゴザイマス。棚ノゲームハ、ドレモ無料デゴザイマス。'],
+    [/こんにちは|こんばんは|おはよう|やあ|はじめまして/, 'イラッシャイマセ。新作『クイズ出し逃げ』ガ入荷イタシマシタ。新聞モ始メマシタ。'],
     [/おすすめ|オススメ|何がいい|どれがいい/, 'オススメハ『半ギュラ直樹』デゴザイマス。店主ノ自信作デゴザイマス。'],
     [/全部|一覧|どんなゲーム|何がある|なにがある|品揃え|しなぞろえ/, '棚ニハ直樹トクリスマス、壁ニ時計、灯籠ニ占イ、テーブルニスゴロクデゴザイマス。'],
     [/値段|いくら|お金|無料|タダ|ただ/, '当店ノゲームハ、スベテ無料デゴザイマス。オ気持チハ匙加減デゴザイマス。'],
@@ -261,6 +262,9 @@
     [/名前|だれ|誰/, '店番ノ者デゴザイマス。店主デハゴザイマセン。'],
     [/眠|ねむ/, 'トニカク、眠イ。デゴザイマス。'],
     [/さようなら|ばいばい|バイバイ|またね/, 'マタノオ越シヲ。匙加減デゴザイマス。'],
+    [/新作|入荷|新しい/, '新作『クイズ出し逃げ』ガ入荷イタシマシタ。棚ニゴザイマス。新聞モ始メマシタ。'],
+    [/新聞/, '新聞ハ、カウンター右端ノスタンドニゴザイマス。押スト読メマス。'],
+    [/出し逃げ|だしにげ/, '『クイズ出し逃げ』デゴザイマス。出題ノ者ヲ追イカケテ捕マエ、出題シタ責任ヲ取ラセル競技デゴザイマス。棚ニゴザイマス。'],
     [/ゲーム|あそ|遊/, '棚ノゲームハ、ドレモユルフワデゴザイマス。名前ヲ言ッテイタダケレバ、ゴ案内イタシマス。'],
     [/？|\?|ですか|ますか/, 'ソレハ、匙加減ノ問題デゴザイマス。']
   ];
@@ -347,6 +351,7 @@
     .then(function(data) { if (data) quizPool = data; })
     .catch(function() {});
   function quizReply(text) {
+    if (!currentQuiz && /出し逃げ|だしにげ/.test(text)) return null;
     if (currentQuiz) {
       var idx = -1;
       var num = text.match(/^[1-4１-４]$/);
@@ -407,7 +412,7 @@
   }
   function clerkReply(text) {
     if (/こんにちは|こんばんは|おはよう|やあ|はじめまして/.test(text) && knowsFace()) {
-      return visitorName + 'サン、イラッシャイマセ。';
+      return visitorName + 'サン、イラッシャイマセ。新作『クイズ出し逃げ』ガ入荷イタシマシタ。新聞モ始メマシタ。';
     }
     var words = Object.keys(learnedWords);
     if (/覚えた|いくつ|何個|なんこ/.test(text)) {
