@@ -189,6 +189,7 @@
   </div>
   <div class="toggle-row">
     <button id="spot-toggle" onclick="toggleSpots()">スポットを出す</button>
+    <button id="spot-toggle" onclick="togglePicture()">絵を切り替える</button>
   </div>
   <div class="shelf-window" id="shelf-window">
     <div class="shelf-title">棚のゲーム</div>
@@ -208,12 +209,22 @@
 </div>
 <script>
 
-  (function() {
+  var pictureMode = 'normal';
+  try { pictureMode = localStorage.getItem('clerk-picture') || 'normal'; } catch (e) {}
+  function applyPicture() {
     var h = new Date().getHours();
-    if (h >= 17 || h < 6) {
-      document.getElementById('room-img').src = 'room-evening.webp';
-    }
-  })();
+    var evening = (h >= 17 || h < 6);
+    var src = pictureMode === 'mini'
+      ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
+      : (evening ? 'room-evening.webp' : 'room.webp');
+    document.getElementById('room-img').src = src;
+  }
+  function togglePicture() {
+    pictureMode = pictureMode === 'mini' ? 'normal' : 'mini';
+    try { localStorage.setItem('clerk-picture', pictureMode); } catch (e) {}
+    applyPicture();
+  }
+  applyPicture();
   function say(text, ms) {
     var bubble = document.getElementById('bot-bubble');
     bubble.textContent = text;
