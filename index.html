@@ -252,7 +252,7 @@
     [/眠|ねむ/, 'トニカク、眠イ。デゴザイマス。'],
     [/さようなら|ばいばい|バイバイ|またね/, 'マタノオ越シヲ。匙加減デゴザイマス。'],
     [/ゲーム|あそ|遊/, '棚ノゲームハ、ドレモユルフワデゴザイマス。名前ヲ言ッテイタダケレバ、ゴ案内イタシマス。'],
-    [/？|\?|ですか|ますか/, 'それは、匙加減の問題でございます。']
+    [/？|\?|ですか|ますか/, 'ソレハ、匙加減ノ問題デゴザイマス。']
   ];
   var clerkDefaults = [
     '匙加減デゴザイマス。',
@@ -263,9 +263,46 @@
     '本体ニ伝エテオキマス（タブン）。',
     'ナンデモ匙加減デゴザイマス。'
   ];
+
+  // 店番の者の覚え（みんなで育てる棚）
+  var CLERK_DB = 'https://moruun-abb09-default-rtdb.firebaseio.com';
+  var learnedWords = {};
+  fetch(CLERK_DB + '/clerk/words.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (data) learnedWords = data; })
+    .catch(function() {});
+  function learnWords(text) {
+    var found = [];
+    var m = text.match(/[ァ-ヶ][ァ-ヶー]{1,7}/g) || [];
+    m.forEach(function(w) {
+      if (w.length >= 2 && !learnedWords[w]) found.push(w);
+    });
+    var teach = text.match(/([ぁ-んァ-ヶ一-龠]{2,8})(?:って|と)覚えて/);
+    if (teach && !learnedWords[teach[1]]) found.push(teach[1]);
+    found.slice(0, 3).forEach(function(w) {
+      learnedWords[w] = 1;
+      fetch(CLERK_DB + '/clerk/words/' + encodeURIComponent(w) + '.json', {
+        method: 'PUT', body: '1'
+      }).catch(function() {});
+    });
+    return found;
+  }
   function clerkReply(text) {
+    var words = Object.keys(learnedWords);
+    if (/覚えた|いくつ|何個|なんこ/.test(text)) {
+      return 'イマ、' + words.length + '個ノ言葉ヲ覚エテオリマス。';
+    }
+    for (var j = 0; j < words.length; j++) {
+      if (text.indexOf(words[j]) >= 0) {
+        return words[j] + '、覚エテオリマス。匙加減デゴザイマス。';
+      }
+    }
     for (var i = 0; i < clerkRules.length; i++) {
       if (clerkRules[i][0].test(text)) return clerkRules[i][1];
+    }
+    if (words.length && Math.random() < 0.35) {
+      var w = words[Math.floor(Math.random() * words.length)];
+      return w + 'ハ、匙加減デゴザイマス。';
     }
     return clerkDefaults[Math.floor(Math.random() * clerkDefaults.length)];
   }
@@ -279,7 +316,10 @@
     you.className = 'you';
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
-    var reply = clerkReply(text);
+    var newWords = learnWords(text);
+    var reply = newWords.length
+      ? newWords[0] + '、覚エマシタ。'
+      : clerkReply(text);
     say(reply);
     var clerk = document.createElement('div');
     clerk.textContent = '店番の者：' + reply;
