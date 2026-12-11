@@ -114,7 +114,7 @@
   <div class="room" id="room">
     <img src="room.webp" alt="もるーむ商店">
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
-    <button class="spot" style="left:53.5%;top:25%" onclick="say('時計は、だいたい合っております')"></button>
+    <a class="spot" style="left:53.5%;top:25%" href="clock.html" onclick="return openGame(this.href)"></a>
     <a class="spot" style="left:51%;top:38%" href="https://muse.ai/s/poyonzhan-i-hz6xzqxd9xtxlyxl/ZanAb9mHg62K7djJATXQnQQ1mRq2Baz5qCenbrj2zIM"></a>
     <button class="spot" style="left:34%;top:42%" onclick="say('匙加減でございます')"></button>
     <a class="spot" style="left:44%;top:66%" href="sugoroku.html" onclick="return openGame(this.href)"></a>
@@ -133,7 +133,7 @@
 
   <h2>店内のご案内</h2>
   <div class="shelf">
-    <div class="soon">🕰 壁の時計 ― ぽよん時計<small>ただいま準備中</small></div>
+    <a class="game" href="clock.html" onclick="return openGame(this.href)">🕰 壁の時計 ― ぽよん時計<small>だいたいの時刻を教えてくれます（ポップアップで開きます）</small></a>
     <a class="game" href="https://muse.ai/s/poyonzhan-i-hz6xzqxd9xtxlyxl/ZanAb9mHg62K7djJATXQnQQ1mRq2Baz5qCenbrj2zIM">🔮 占いコーナー ― ぽよん占い<small>今日の匙加減を占います</small></a>
     <a class="game" href="sugoroku.html" onclick="return openGame(this.href)">🎲 テーブル ― ぽよんすごろく<small>とにかく、眠い（ポップアップで開きます）</small></a>
     <div class="soon">🎣 庭の池 ― ぽよん釣り<small>ただいま準備中</small></div>

@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ぽよん時計</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+    </style>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+        overflow: hidden;
+      }
+
+      /* ---- scene palette, swapped by time of day ---- */
+      .scene {
+        --sky-top: #aee3f7;
+        --sky-bottom: #e8f9ff;
+        --hill: #b5e3a8;
+        --hill-far: #cfefc2;
+        --ink: #4a3f45;
+        --ink-soft: rgba(74, 63, 69, .55);
+        --bubble-bg: #ffffff;
+        --bubble-ink: #5a4750;
+        --star-op: 0;
+        --cloud-op: .9;
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 78%);
+        color: var(--ink);
+        transition: background 2.5s ease;
+      }
+      .scene.dp-asa {
+        --sky-top: #ffd9a8; --sky-bottom: #fff3d6;
+        --hill: #b9e2a4; --hill-far: #d4efbe;
+        --ink: #57453a; --ink-soft: rgba(87, 69, 58, .55);
+      }
+      .scene.dp-hiru {
+        --sky-top: #9fdcf8; --sky-bottom: #e6f9ff;
+        --hill: #a9df9c; --hill-far: #c8edb6;
+        --ink: #3f4a52; --ink-soft: rgba(63, 74, 82, .55);
+      }
+      .scene.dp-yu {
+        --sky-top: #ffb37e; --sky-bottom: #ffe3c2;
+        --hill: #8fc98d; --hill-far: #abd3a0;
+        --ink: #5c3d33; --ink-soft: rgba(92, 61, 51, .55);
+      }
+      .scene.dp-yoru {
+        --sky-top: #2c3a5e; --sky-bottom: #5a6b9e;
+        --hill: #33503f; --hill-far: #40614c;
+        --ink: #eef1ff; --ink-soft: rgba(238, 241, 255, .6);
+        --bubble-bg: #fdfdff; --star-op: 1; --cloud-op: .18;
+      }
+      .scene.dp-mayonaka {
+        --sky-top: #1d2745; --sky-bottom: #3d4a75;
+        --hill: #273f31; --hill-far: #33503e;
+        --ink: #e8ebff; --ink-soft: rgba(232, 235, 255, .6);
+        --bubble-bg: #fdfdff; --star-op: 1; --cloud-op: .12;
+      }
+      /* ---- sky objects ---- */
+      .orb {
+        position: absolute;
+        width: 84px; height: 84px;
+        left: 0; top: 0;
+        will-change: transform;
+        transition: opacity 2s ease;
+        pointer-events: none;
+      }
+      .orb svg { width: 100%; height: 100%; display: block; overflow: visible; }
+      .stars { position: absolute; inset: 0; opacity: var(--star-op); transition: opacity 2.5s ease; pointer-events: none; }
+      .star {
+        position: absolute; border-radius: 50%; background: #fff;
+        animation: twinkle 3.4s ease-in-out infinite;
+      }
+      @keyframes twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+      .cloud {
+        position: absolute;
+        background: #fff;
+        border-radius: 999px;
+        opacity: var(--cloud-op);
+        transition: opacity 2.5s ease;
+        pointer-events: none;
+        filter: blur(.4px);
+      }
+      .cloud::before, .cloud::after {
+        content: ""; position: absolute; background: #fff; border-radius: 50%;
+      }
+      .cloud::before { width: 55%; height: 190%; left: 14%; top: -95%; }
+      .cloud::after { width: 38%; height: 130%; right: 12%; top: -55%; }
+      .cloud.c1 { width: 120px; height: 30px; top: 12%; animation: drift 74s linear infinite; }
+      .cloud.c2 { width: 84px; height: 22px; top: 24%; animation: drift 105s linear infinite; animation-delay: -40s; }
+      .cloud.c3 { width: 150px; height: 36px; top: 6%; animation: drift 130s linear infinite; animation-delay: -85s; }
+      @keyframes drift { from { transform: translateX(-45vw); } to { transform: translateX(115vw); } }
+
+      .hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 21vh; min-height: 90px; pointer-events: none; }
+      .hills .far { fill: var(--hill-far); transition: fill 2.5s ease; }
+      .hills .near { fill: var(--hill); transition: fill 2.5s ease; }
+
+      /* ---- layout ---- */
+      .stage {
+        position: relative;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(10px, 2.5vh, 26px);
+        padding: 20px 16px 12vh;
+        text-align: center;
+      }
+
+      .daypart {
+        font-size: clamp(1rem, 3.6vw, 1.3rem);
+        font-weight: 700;
+        letter-spacing: .35em;
+        text-indent: .35em;
+        color: var(--ink-soft);
+        transition: color 2.5s ease;
+      }
+
+      /* ---- poyon ---- */
+      .poyon-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+      .bubble {
+        position: relative;
+        background: var(--bubble-bg);
+        color: var(--bubble-ink);
+        font-weight: 700;
+        font-size: clamp(1rem, 4.2vw, 1.35rem);
+        line-height: 1.45;
+        padding: 10px 20px;
+        border-radius: 22px;
+        max-width: min(78vw, 340px);
+        box-shadow: 0 6px 18px rgba(60, 40, 60, .13);
+        margin-bottom: 14px;
+        transition: background 2.5s ease;
+      }
+      .bubble::after {
+        content: ""; position: absolute; left: 50%; bottom: -9px;
+        transform: translateX(-50%);
+        border: 10px solid transparent; border-top-color: var(--bubble-bg); border-bottom: 0;
+        transition: border-top-color 2.5s ease;
+      }
+      .poyon-btn {
+        appearance: none; border: 0; background: transparent; cursor: pointer;
+        padding: 6px; margin: 0; line-height: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .poyon-btn:focus-visible { outline: 3px solid rgba(255, 140, 170, .8); outline-offset: 4px; border-radius: 50%; }
+      .poyon-bob { animation: bob 3.6s ease-in-out infinite; transform-origin: 50% 90%; }
+      .poyon-btn.bounced .poyon-bob { animation: bounce .55s ease; }
+      @keyframes bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-9px) scale(.985, 1.015); } }
+      @keyframes bounce {
+        0% { transform: translateY(0) scale(1, 1); }
+        30% { transform: translateY(4px) scale(1.1, .86); }
+        55% { transform: translateY(-20px) scale(.94, 1.08); }
+        78% { transform: translateY(2px) scale(1.05, .95); }
+        100% { transform: translateY(0) scale(1, 1); }
+      }
+      .zzz {
+        position: absolute; right: -6px; top: 64px;
+        font-weight: 800; color: var(--ink-soft);
+        opacity: 0; transition: opacity 1.2s ease;
+        pointer-events: none;
+      }
+      .zzz span { display: inline-block; animation: zfloat 2.8s ease-in-out infinite; }
+      .zzz span:nth-child(2) { animation-delay: .5s; font-size: 1.25em; }
+      .zzz span:nth-child(3) { animation-delay: 1s; font-size: 1.55em; }
+      @keyframes zfloat { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-7px); opacity: 1; } }
+      .scene.dp-yoru .zzz, .scene.dp-mayonaka .zzz { opacity: 1; }
+
+      /* ---- exact time: bottom-right, absurdly tiny ---- */
+      .exact {
+        position: absolute;
+        right: 10px;
+        bottom: 8px;
+        font-size: 8px;
+        font-weight: 500;
+        letter-spacing: .04em;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-soft);
+        opacity: .75;
+        pointer-events: none;
+        transition: color 2.5s ease;
+      }
+
+      /* ---- fuzzy time ---- */
+      .fuzzy {
+        font-size: clamp(2.5rem, 11.5vw, 5rem);
+        font-weight: 800;
+        line-height: 1.25;
+        letter-spacing: .02em;
+        transition: color 2.5s ease;
+      }
+      .fuzzy .daitai { display: block; font-size: .42em; font-weight: 700; color: var(--ink-soft); letter-spacing: .3em; text-indent: .3em; margin-bottom: .15em; transition: color 2.5s ease; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .poyon-bob, .cloud, .star, .zzz span { animation: none !important; }
+        .scene, .bubble, .fuzzy { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="scene dp-hiru" id="scene">
+      <div class="stars" id="stars" aria-hidden="true"></div>
+
+      <div class="orb" id="orb" aria-hidden="true">
+        <svg viewBox="0 0 100 100" id="orbSun">
+          <g stroke="#ffb84d" stroke-width="5" stroke-linecap="round">
+            <line x1="50" y1="2" x2="50" y2="14" /><line x1="50" y1="86" x2="50" y2="98" />
+            <line x1="2" y1="50" x2="14" y2="50" /><line x1="86" y1="50" x2="98" y2="50" />
+            <line x1="16" y1="16" x2="25" y2="25" /><line x1="75" y1="75" x2="84" y2="84" />
+            <line x1="84" y1="16" x2="75" y2="25" /><line x1="25" y1="75" x2="16" y2="84" />
+          </g>
+          <circle cx="50" cy="50" r="24" fill="#ffd94d" />
+          <circle cx="42" cy="47" r="3" fill="#e8a13c" />
+          <circle cx="58" cy="47" r="3" fill="#e8a13c" />
+          <path d="M42 57 q8 6 16 0" fill="none" stroke="#e8a13c" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <svg viewBox="0 0 100 100" id="orbMoon" style="display:none">
+          <path d="M64 12 a38 38 0 1 0 24 66 a30 30 0 1 1 -24 -66z" fill="#f6efc8" />
+          <circle cx="38" cy="44" r="3" fill="#cbbf8f" />
+          <circle cx="50" cy="58" r="3" fill="#cbbf8f" />
+          <path d="M34 50 q4 4 8 0" fill="none" stroke="#cbbf8f" stroke-width="3" stroke-linecap="round" />
+          <path d="M44 62 q4 4 8 0" fill="none" stroke="#cbbf8f" stroke-width="3" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <div class="cloud c1" aria-hidden="true"></div>
+      <div class="cloud c2" aria-hidden="true"></div>
+      <div class="cloud c3" aria-hidden="true"></div>
+
+      <svg class="hills" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+        <path class="far" d="M0 14 Q 25 4 50 12 T 100 10 V30 H0 Z" />
+        <path class="near" d="M0 20 Q 30 12 55 19 T 100 17 V30 H0 Z" />
+      </svg>
+
+      <main class="stage">
+        <div class="daypart" id="daypart">ひる</div>
+
+        <div class="poyon-wrap">
+          <div class="bubble" id="bubble">ねむい…</div>
+          <button class="poyon-btn" id="poyonBtn" type="button" aria-label="ぽよんをつつく">
+            <span class="poyon-bob" style="display:block">
+              <svg width="190" height="178" viewBox="0 0 200 190" role="img" aria-label="ぽよん" style="max-width:44vw;height:auto;display:block">
+                <!-- feet: pale yellow -->
+                <ellipse cx="68" cy="170" rx="21" ry="10" fill="#f6dd7e" />
+                <ellipse cx="132" cy="170" rx="21" ry="10" fill="#f6dd7e" />
+                <!-- body: very pale pink -->
+                <circle cx="100" cy="94" r="79" fill="#ffe4ee" />
+                <ellipse cx="72" cy="48" rx="30" ry="18" fill="#fff2f7" opacity=".8" />
+                <!-- cheeks -->
+                <ellipse cx="50" cy="110" rx="13" ry="7.5" fill="#ffb9cf" opacity=".65" />
+                <ellipse cx="150" cy="110" rx="13" ry="7.5" fill="#ffb9cf" opacity=".65" />
+                <!-- eyes: sleepy half-open (day) -->
+                <g id="eyesDay">
+                  <path d="M60 92 q11 7 22 0" fill="none" stroke="#7d5561" stroke-width="4.5" stroke-linecap="round" />
+                  <path d="M118 92 q11 7 22 0" fill="none" stroke="#7d5561" stroke-width="4.5" stroke-linecap="round" />
+                </g>
+                <!-- eyes: closed (night) -->
+                <g id="eyesNight" style="display:none">
+                  <path d="M60 94 q11 9 22 0" fill="none" stroke="#7d5561" stroke-width="4.5" stroke-linecap="round" />
+                  <path d="M118 94 q11 9 22 0" fill="none" stroke="#7d5561" stroke-width="4.5" stroke-linecap="round" />
+                </g>
+                <!-- eyes: wide awake (only for a moment, when poked just right) -->
+                <g id="eyesAwake" style="display:none">
+                  <circle cx="71" cy="92" r="9" fill="#fff" />
+                  <circle cx="129" cy="92" r="9" fill="#fff" />
+                  <circle cx="71" cy="93" r="4.6" fill="#5b3a44" />
+                  <circle cx="129" cy="93" r="4.6" fill="#5b3a44" />
+                  <circle cx="72.8" cy="91.2" r="1.6" fill="#fff" />
+                  <circle cx="130.8" cy="91.2" r="1.6" fill="#fff" />
+                </g>
+                <!-- mouth: tiny sleepy o -->
+                <ellipse cx="100" cy="114" rx="5.5" ry="7" fill="#a9747f" />
+              </svg>
+            </span>
+          </button>
+          <div class="zzz" aria-hidden="true"><span>z</span><span>z</span><span>z</span></div>
+        </div>
+
+        <div class="fuzzy"><span class="daitai">だいたい</span><span id="fuzzyTime">3時 くらい</span></div>
+      </main>
+
+      <div class="exact" id="exactTime" aria-hidden="true">ほんとは --:--:--</div>
+    </div>
+
+    <script>
+      (function () {
+        var scene = document.getElementById('scene');
+        var daypartEl = document.getElementById('daypart');
+        var fuzzyEl = document.getElementById('fuzzyTime');
+        var exactEl = document.getElementById('exactTime');
+        var bubbleEl = document.getElementById('bubble');
+        var orb = document.getElementById('orb');
+        var orbSun = document.getElementById('orbSun');
+        var orbMoon = document.getElementById('orbMoon');
+        var eyesDay = document.getElementById('eyesDay');
+        var eyesNight = document.getElementById('eyesNight');
+        var eyesAwake = document.getElementById('eyesAwake');
+        var poyonBtn = document.getElementById('poyonBtn');
+
+        /* stars */
+        var starsBox = document.getElementById('stars');
+        for (var i = 0; i < 42; i++) {
+          var s = document.createElement('span');
+          s.className = 'star';
+          var sz = 2 + Math.random() * 2.5;
+          s.style.width = sz + 'px';
+          s.style.height = sz + 'px';
+          s.style.left = (Math.random() * 100) + '%';
+          s.style.top = (Math.random() * 55) + '%';
+          s.style.animationDelay = (Math.random() * 3.4) + 's';
+          starsBox.appendChild(s);
+        }
+
+        /* ぽよん's lines, by time of day. All lines are ぽよん's own. */
+        var LINES = {
+          asa: ['おはよ…まだ ねむい', 'あさ…？ねむい', 'もうちょっと ねかせて…'],
+          hiru: ['おひる…ねむい', 'ひるね したい…', 'ねむい…でも たのしい'],
+          yu: ['ゆうがた…ねむい', 'おなか すいた…かも', 'そらが オレンジ…ねむい'],
+          yoru: ['おやすみ…', 'ねむい…もう ねる', 'ほし…ねむい'],
+          mayonaka: ['まよなか…', 'ねてる…はず', 'しー…ねむい']
+        };
+        var TAP_LINES = ['ぽよん', 'ん…？', 'ねむい…', 'もうちょっと ねかせて', 'ぽよーん', 'おきた…うそ、ねむい'];
+        /* たまに一瞬だけ目をさます。そのとき言う時刻は、てきとうすぎる。 */
+        var WAKE_LINES = [
+          'はっ！締め切り…',
+          'もうすぐ…おわる…',
+          '午前…',
+          '3時と9時のあいだ',
+          '時間は…にげた',
+          'いまは…おふとんのなか時間'
+        ];
+        var WAKE_BACK = ['…ねる', 'もう ねる…', 'おやすみ…'];
+
+        var currentDp = 'hiru';
+        var tapUntil = 0;
+        var awakeUntil = 0;
+        var wakeTimer = null;
+        var lastWasWake = false;
+
+        function applyEyes() {
+          var awake = Date.now() < awakeUntil;
+          var night = (currentDp === 'yoru' || currentDp === 'mayonaka');
+          eyesAwake.style.display = awake ? '' : 'none';
+          eyesDay.style.display = (!awake && !night) ? '' : 'none';
+          eyesNight.style.display = (!awake && night) ? '' : 'none';
+        }
+
+        function daypartOf(h) {
+          if (h >= 5 && h < 11) return 'asa';
+          if (h >= 11 && h < 16) return 'hiru';
+          if (h >= 16 && h < 19) return 'yu';
+          if (h >= 19 || h === 0) return 'yoru';
+          return 'mayonaka';
+        }
+        var DP_LABEL = { asa: 'あさ', hiru: 'ひる', yu: 'ゆうがた', yoru: 'よる', mayonaka: 'まよなか' };
+
+        function h12(h) { var v = h % 12; return v === 0 ? 12 : v; }
+
+        function fuzzyText(now) {
+          var h = now.getHours(), m = now.getMinutes();
+          if (m < 8) return h12(h) + '時 くらい';
+          if (m < 23) return h12(h) + '時 すぎ';
+          if (m < 38) return h12(h) + '時半 くらい';
+          if (m < 53) return h12(h) + '時半 すぎ';
+          return 'もうすぐ ' + h12(h + 1) + '時';
+        }
+
+        function pickLine(dp) {
+          var arr = LINES[dp];
+          return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function placeOrb(now) {
+          var mins = now.getHours() * 60 + now.getMinutes();
+          var isDay = mins >= 360 && mins < 1080; /* 6:00 - 18:00 */
+          var t, x, y;
+          if (isDay) {
+            t = (mins - 360) / 720;
+            orbSun.style.display = '';
+            orbMoon.style.display = 'none';
+          } else {
+            var nm = mins >= 1080 ? mins - 1080 : mins + 360;
+            t = nm / 720;
+            orbSun.style.display = 'none';
+            orbMoon.style.display = '';
+          }
+          x = 6 + t * 76;                    /* vw-ish percent across */
+          y = 30 - Math.sin(t * Math.PI) * 19; /* percent down from top */
+          orb.style.transform = 'translate(' + (x * window.innerWidth / 100 - 42) + 'px,' + (y * window.innerHeight / 100) + 'px)';
+          orb.style.opacity = '1';
+        }
+
+        var lastMinute = -1;
+        var lastDp = '';
+
+        function tick() {
+          var now = new Date();
+          placeOrb(now);
+
+          var dp = daypartOf(now.getHours());
+          currentDp = dp;
+          if (dp !== lastDp) {
+            scene.className = 'scene dp-' + dp;
+            daypartEl.textContent = DP_LABEL[dp];
+            applyEyes();
+            if (Date.now() > tapUntil) bubbleEl.textContent = pickLine(dp);
+            lastDp = dp;
+          }
+
+          if (now.getMinutes() !== lastMinute) {
+            fuzzyEl.textContent = fuzzyText(now);
+            lastMinute = now.getMinutes();
+          }
+
+          /* ほんとは、の正確な時刻。ミリ秒3桁まで。ただし字は極小。 */
+          var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+          var pad3 = function (n) { return (n < 10 ? '00' : n < 100 ? '0' : '') + n; };
+          exactEl.textContent = 'ほんとは ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + '.' + pad3(now.getMilliseconds());
+
+        }
+
+        tick();
+        /* ミリ秒が流れるよう、表示はフレームごとに更新する */
+        (function frame() { tick(); requestAnimationFrame(frame); })();
+
+        /* bubble line rotates slowly */
+        setInterval(function () {
+          if (Date.now() > tapUntil) bubbleEl.textContent = pickLine(currentDp);
+        }, 40000);
+
+        /* poke poyon */
+        poyonBtn.addEventListener('click', function () {
+          /* たまに（約4回に1回、ただし連続はしない）一瞬だけ目をさます */
+          var wake = !lastWasWake && Math.random() < 0.25;
+          if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
+          if (wake) {
+            lastWasWake = true;
+            /* たまに、寝ぼけながらも正確な時刻（ミリ秒まで）を言う */
+            if (Math.random() < 0.4) {
+              var nw = new Date();
+              var p2 = function (v) { return (v < 10 ? '0' : '') + v; };
+              var p3 = function (v) { return (v < 10 ? '00' : v < 100 ? '0' : '') + v; };
+              bubbleEl.textContent = p2(nw.getHours()) + '時' + p2(nw.getMinutes()) + '分' + p2(nw.getSeconds()) + '秒.' + p3(nw.getMilliseconds()) + '…';
+            } else {
+              bubbleEl.textContent = WAKE_LINES[Math.floor(Math.random() * WAKE_LINES.length)];
+            }
+            awakeUntil = Date.now() + 2800;
+            tapUntil = awakeUntil + 5000;
+            applyEyes();
+            wakeTimer = setTimeout(function () {
+              applyEyes();
+              bubbleEl.textContent = WAKE_BACK[Math.floor(Math.random() * WAKE_BACK.length)];
+              wakeTimer = null;
+            }, 2800);
+          } else {
+            lastWasWake = false;
+            awakeUntil = 0;
+            applyEyes();
+            bubbleEl.textContent = TAP_LINES[Math.floor(Math.random() * TAP_LINES.length)];
+            tapUntil = Date.now() + 7000;
+          }
+          poyonBtn.classList.remove('bounced');
+          void poyonBtn.offsetWidth;
+          poyonBtn.classList.add('bounced');
+        });
+        poyonBtn.addEventListener('animationend', function () {
+          poyonBtn.classList.remove('bounced');
+        });
+
+        window.addEventListener('resize', tick);
+      })();
+    </script>
+  </body>
+</html>
