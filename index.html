@@ -43,7 +43,7 @@
     transform: translate(-50%, -50%);
   }
   .hint { text-align: center; font-size: 12px; color: #9a8563; margin-top: 8px; }
-  .room.hide-spots .spot { display: none; }
+  .room.hide-spots .spot { background: transparent; border-color: transparent; }
   .toggle-row { text-align: center; margin-top: 8px; }
   #spot-toggle {
     background: #33241a;
@@ -111,7 +111,7 @@
   <h1>もるーむ商店</h1>
   <p class="sub">店主は、だいたい留守にしております</p>
 
-  <div class="room" id="room">
+  <div class="room hide-spots" id="room">
     <img src="room.webp" alt="もるーむ商店">
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
     <a class="spot" style="left:53.5%;top:25%" href="clock.html" onclick="return openGame(this.href)"></a>
@@ -123,7 +123,7 @@
   </div>
   <p class="hint">店の中のスポットは押せます</p>
   <div class="toggle-row">
-    <button id="spot-toggle" onclick="toggleSpots()">スポットを隠す</button>
+    <button id="spot-toggle" onclick="toggleSpots()">スポットを出す</button>
   </div>
 
   <div class="bot">
