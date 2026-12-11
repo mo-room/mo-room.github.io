@@ -171,6 +171,17 @@
 
   <div class="room hide-spots" id="room">
     <img id="room-img" src="room.webp" alt="もるーむ商店">
+    <script>
+      (function() {
+        var mode = 'normal';
+        try { mode = localStorage.getItem('clerk-picture-cache') || 'normal'; } catch (e) {}
+        var h = new Date().getHours();
+        var evening = (h >= 17 || h < 6);
+        document.getElementById('room-img').src = mode === 'mini'
+          ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
+          : (evening ? 'room-evening.webp' : 'room.webp');
+      })();
+    </script>
     <div class="bubble" id="bot-bubble">イラッシャイマセ。匙加減デゴザイマス。</div>
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
     <a class="spot" data-normal="53.5,25" data-mini="53.5,25" style="left:53.5%;top:25%" href="clock.html" onclick="return openGame(this.href)"></a>
@@ -209,9 +220,16 @@
 <script>
 
   var pictureMode = 'normal';
+  try { pictureMode = localStorage.getItem('clerk-picture-cache') || 'normal'; } catch (e) {}
   fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/picture.json')
     .then(function(r) { return r.json(); })
-    .then(function(data) { if (data) { pictureMode = data; applyPicture(); } })
+    .then(function(data) {
+      if (data) {
+        pictureMode = data;
+        try { localStorage.setItem('clerk-picture-cache', data); } catch (e) {}
+        applyPicture();
+      }
+    })
     .catch(function() {});
   function applyPicture() {
     var h = new Date().getHours();
@@ -228,6 +246,7 @@
   }
   function setPicture(mode) {
     pictureMode = mode;
+    try { localStorage.setItem('clerk-picture-cache', mode); } catch (e) {}
     fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/picture.json', {
       method: 'PUT', body: JSON.stringify(mode)
     }).catch(function() {});
