@@ -295,9 +295,25 @@
       say('新聞ハ、タダイマ準備中デゴザイマス');
     }
   }
+  var passphrase = null;
+  fetch(CLERK_DB + '/clerk/passphrase.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (data) passphrase = data; })
+    .catch(function() {});
   function newspaperReply(text) {
+    var set = text.match(/合言葉は\s*([^\s、。]+)/);
+    if (set && !passphrase) {
+      passphrase = set[1];
+      fetch(CLERK_DB + '/clerk/passphrase.json', {
+        method: 'PUT', body: JSON.stringify(passphrase)
+      }).catch(function() {});
+      return '合言葉、覚エマシタ。';
+    }
     var m = text.match(/https?:\/\/[^\s]+/);
     if (m && /新聞/.test(text)) {
+      if (passphrase && text.indexOf(passphrase) === -1) {
+        return '合言葉ガ必要デゴザイマス。';
+      }
       newspaperUrl = m[0];
       fetch(CLERK_DB + '/clerk/newspaper.json', {
         method: 'PUT', body: JSON.stringify(newspaperUrl)
