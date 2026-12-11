@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>死に戻りループ型脱出ゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#dff3ff; --bg2:#fff3c4; --card:#ffffff; --card2:#fffaf0; --ink:#253243; --muted:#6b7a8a;
+  --coral:#ff6b6b; --coral-dark:#e14f4f; --mint:#1fbfae; --mint-dark:#129e90; --yellow:#ffd166; --sky:#4dabf7; --pink:#ff9ec6;
+  --line:#dbe7ef; --shadow:0 10px 30px rgba(37,50,67,.14); --radius:22px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14202e; --bg2:#1d2a24; --card:#1f2f3f; --card2:#263746; --ink:#eef6fb; --muted:#a9bccb; --line:#354a5c; --shadow:0 10px 30px rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"M PLUS Rounded 1c",system-ui,sans-serif;background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);color:var(--ink);min-height:100vh}
+button{font-family:inherit;min-height:48px;cursor:pointer}
+.wrap{max-width:880px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:clamp(26px,6vw,44px);line-height:1.15;margin:6px 0 8px;font-weight:900;letter-spacing:.02em}
+h1 .accent{color:var(--coral)}
+.lead{font-size:16px;line-height:1.8;color:var(--muted);font-weight:700;margin:0 0 14px}
+.lead b{color:var(--ink)}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.badge{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.badge strong{color:var(--coral-dark);font-size:15px}
+@media(prefers-color-scheme:dark){.badge strong{color:var(--yellow)}}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+@media(max-width:560px){.stats{grid-template-columns:1fr 1fr 1fr;gap:7px}.stat{padding:10px 8px!important}.stat .num{font-size:22px!important}}
+.stat{background:var(--card);border-radius:18px;padding:14px;border:2px solid var(--line);text-align:center;box-shadow:var(--shadow)}
+.stat .label{font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:800}
+.stat .num{font-size:28px;font-weight:900;line-height:1.1}
+.stat .sub{font-size:12px;color:var(--muted);font-weight:700}
+/* stage */
+.stage{background:var(--card);border:3px solid var(--line);border-radius:28px;overflow:hidden;box-shadow:var(--shadow)}
+.room{position:relative;height:320px;background:linear-gradient(180deg,#aee3ff 0 58%,#ffe8a8 58% 100%);overflow:hidden}
+@media(prefers-color-scheme:dark){.room{background:linear-gradient(180deg,#23405a 0 58%,#3a3428 58% 100%)}}
+@media(max-width:560px){.room{height:280px}}
+.room-label{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.92);color:#253243;border-radius:999px;padding:6px 12px;font-weight:900;font-size:13px;z-index:5}
+.door{position:absolute;right:18px;bottom:52px;width:92px;height:168px;background:#8a5a3b;border:6px solid #6f452a;border-radius:14px 14px 0 0}
+.door::after{content:"";position:absolute;left:12px;top:78px;width:14px;height:14px;background:var(--yellow);border-radius:50%;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.door span{position:absolute;top:10px;left:0;right:0;text-align:center;color:#fff;font-weight:900;font-size:12px;letter-spacing:.06em}
+.goal-door{background:#2a9d8f;border-color:#1f7a6e}
+.bed{position:absolute;left:14px;bottom:48px;width:118px;height:54px;background:#ff9ec6;border-radius:14px;border:4px solid #e87aa9}
+.bed::before{content:"ベッド";position:absolute;top:-26px;left:4px;font-size:12px;font-weight:900;color:#7a3a56;background:#fff;padding:2px 8px;border-radius:999px}
+.mat{position:absolute;left:150px;bottom:26px;width:110px;height:22px;background:repeating-linear-gradient(45deg,#ff6b6b 0 12px,#ffd166 12px 24px);border-radius:999px;border:3px solid rgba(0,0,0,.08)}
+.mat::after{content:"マット";position:absolute;top:-22px;left:28px;font-size:11px;font-weight:900;background:#fff;color:#333;padding:1px 7px;border-radius:999px}
+.box{position:absolute;left:44px;top:92px;width:62px;height:48px;background:#b08968;border:4px solid #7f5a3e;border-radius:10px}
+.box::after{content:"箱";position:absolute;inset:0;display:grid;place-items:center;font-weight:900;color:#fff}
+.redbtn{position:absolute;right:138px;top:86px;width:54px;height:54px;background:var(--coral);border:5px solid #c92a2a;border-radius:50%;box-shadow:0 6px 0 #a61e1e}
+.redbtn::after{content:"ボタン";position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#fff;color:#333;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.cushion{position:absolute;right:128px;bottom:64px;width:76px;height:26px;background:#7ee8d8;border:3px solid #39b8a6;border-radius:999px;display:none}
+.cushion.show{display:block}
+.pudding{position:absolute;left:26px;bottom:58px;width:120px;height:74px}
+.pudding .plate{position:absolute;bottom:0;left:0;right:0;height:16px;background:#fff;border-radius:999px;border:3px solid #dbe7ef}
+.pudding .body{position:absolute;bottom:14px;left:18px;right:18px;height:52px;background:#ffd166;border-radius:50% 50% 18px 18px;border:3px solid #e9b949}
+.pudding .cherry{position:absolute;top:-2px;left:50%;width:18px;height:18px;background:#ff4757;border-radius:50%;transform:translateX(-50%)}
+.pudding-label{position:absolute;left:30px;top:86px;background:#fff;color:#333;font-size:12px;font-weight:900;padding:3px 9px;border-radius:999px}
+.slipfloor{position:absolute;left:170px;right:130px;bottom:18px;height:54px;background:linear-gradient(90deg,rgba(255,255,255,.25),#bdefff,rgba(255,255,255,.3));border:3px dashed #74c0fc;border-radius:14px;display:grid;place-items:center;font-weight:900;color:#1864ab;font-size:13px}
+.poyon-wrap{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);width:150px;text-align:center;z-index:4;transition:transform .35s}
+.poyon-wrap.squish{animation:squish .5s ease}
+.poyon-wrap.flat{transform:translateX(-50%) scaleY(.28)}
+.poyon-wrap.melt{transform:translateX(-50%) scaleY(.45);opacity:.75}
+.poyon-wrap.ghost{opacity:.92}
+@keyframes squish{0%{transform:translateX(-50%) scale(1,1)}30%{transform:translateX(-50%) scale(1.18,.72)}60%{transform:translateX(-50%) scale(.92,1.08)}100%{transform:translateX(-50%) scale(1,1)}}
+@keyframes floaty{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-10px)}}
+.poyon-wrap.floaty{animation:floaty 2.2s ease-in-out infinite}
+.speech{background:#fff;color:#253243;border-radius:14px;padding:7px 10px;font-weight:800;font-size:13px;line-height:1.4;border:2px solid #e9eef2;box-shadow:0 4px 12px rgba(0,0,0,.08);margin-bottom:6px;min-height:38px}
+.inv{display:flex;flex-wrap:wrap;gap:7px;padding:12px 14px;background:var(--card2);border-top:2px dashed var(--line)}
+.inv-label{font-weight:900;font-size:13px;width:100%}
+.chip{background:var(--card);border:2px solid var(--line);padding:6px 10px;border-radius:999px;font-weight:800;font-size:13px}
+.chip.empty{color:var(--muted);border-style:dashed}
+/* story & choices */
+.panel{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:14px;box-shadow:var(--shadow)}
+.story{font-size:17px;line-height:1.9;font-weight:700;white-space:pre-line}
+.story small{display:block;color:var(--muted);font-size:14px;margin-top:6px;line-height:1.7}
+.hint{margin-top:14px;background:#fff8db;border:2px solid #ffe066;border-radius:16px;padding:12px 14px;color:#5c4a00;font-weight:800;line-height:1.7;font-size:14px}
+@media(prefers-color-scheme:dark){.hint{background:#3a3319;color:#ffe99a;border-color:#6b5e22}}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+@media(max-width:560px){.choices{grid-template-columns:1fr}}
+.choice{border-radius:16px;border:2px solid var(--line);background:var(--card2);color:var(--ink);padding:14px;text-align:left;font-weight:900;font-size:15px;line-height:1.5;display:flex;gap:10px;align-items:center}
+.choice:hover{border-color:var(--mint);transform:translateY(-1px)}
+.choice .ico{font-size:22px;flex:0 0 auto}
+.choice small{display:block;font-weight:700;color:var(--muted);font-size:12px;margin-top:2px}
+.choice.primary{background:var(--mint);color:#fff;border-color:var(--mint-dark)}
+.choice.primary small{color:#e0fffa}
+.choice.danger{background:#fff0f0;border-color:#ffc9c9}
+@media(prefers-color-scheme:dark){.choice.danger{background:#3a2426}}
+.btn{border:none;border-radius:999px;padding:13px 22px;font-weight:900;font-size:16px}
+.btn-main{background:var(--coral);color:#fff;box-shadow:0 5px 0 var(--coral-dark)}
+.btn-main:active{transform:translateY(3px);box-shadow:0 2px 0 var(--coral-dark)}
+.btn-ghost{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+.checklist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.checklist li{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:800;font-size:14px;line-height:1.5}
+.checklist li.done{opacity:.75;border-color:#8ce8dc;background:#e6fcf5}
+@media(prefers-color-scheme:dark){.checklist li.done{background:#173a35}}
+.check{width:26px;height:26px;flex:0 0 26px;border-radius:50%;background:#e9ecef;display:grid;place-items:center;font-size:14px}
+.done .check{background:var(--mint);color:#fff}
+.deaths{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+@media(max-width:420px){.deaths{grid-template-columns:1fr}}
+.death-item{border:2px dashed var(--line);border-radius:12px;padding:10px;font-weight:800;font-size:13px;line-height:1.5;background:var(--card2)}
+.death-item.got{border-style:solid;border-color:#ffc9c9;background:#fff5f5}
+@media(prefers-color-scheme:dark){.death-item.got{background:#342327}}
+.death-item span{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.overlay{position:fixed;inset:0;background:rgba(20,30,45,.62);display:none;place-items:center;padding:16px;z-index:50}
+.overlay.show{display:grid}
+.modal{background:var(--card);max-width:520px;width:100%;border-radius:26px;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);border:3px solid var(--line)}
+.modal h2{margin:8px 0;font-size:26px;line-height:1.3}
+.modal p{line-height:1.85;font-weight:700;color:var(--muted)}
+.modal p b{color:var(--ink)}
+.clearbox{display:none;text-align:center;padding:8px 0}
+.clearbox.show{display:block}
+.confetti{font-size:28px;letter-spacing:.2em}
+.footer-note{color:var(--muted);font-weight:700;font-size:13px;line-height:1.8;text-align:center;margin-top:18px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0;font-weight:900;color:var(--coral);letter-spacing:.06em">ゆる〜い脱出ゲーム</p>
+  <h1>死に戻りループ型<br><span class="accent">脱出ゲーム</span></h1>
+  <p class="lead">死ぬのは <b>ぼくじゃなくて、ゆるキャラ「ぽよん」</b>。ぽよんは死んでも「ぽよ〜ん」と戻ってくるし、<b>持ち物はなくならない</b>し、<b>ヒントはずっと出てる</b>。だからストレスなし。クリアも、ほんとに簡単。</p>
+
+  <div class="badges">
+    <span class="badge">🔁 ループ <strong id="loopBadge">1</strong> 回目</span>
+    <span class="badge">💀 ゆる死コレクション <strong id="deathBadge">0 / 5</strong></span>
+    <span class="badge">🎒 持ち物は死んでも消えない</span>
+    <span class="badge">⏱️ 時間制限なし</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label">いまの部屋</div><div class="num" id="statRoom">1</div><div class="sub" id="statRoomName">ふわふわの部屋</div></div>
+    <div class="stat"><div class="label">ループ</div><div class="num" id="statLoop">1</div><div class="sub">何回でもOK</div></div>
+    <div class="stat"><div class="label">進みぐあい</div><div class="num" id="statProg">0%</div><div class="sub">焦らなくてOK</div></div>
+  </div>
+
+  <!-- TITLE -->
+  <section id="titleScreen" class="panel" style="text-align:center;padding:28px 18px">
+    <div style="font-size:54px">🫠</div>
+    <h2 style="margin:6px 0;font-size:24px">ぽよんを、脱出させてあげよう</h2>
+    <p style="line-height:1.9;font-weight:700;color:var(--muted);max-width:560px;margin:10px auto">やり方は選ぶだけ。危ないことをすると ぽよん がゆる〜く死んで、<br>「あ、次はこうすればいいんだ」が分かる。それがヒントになるよ。<br>必要な死は <b style="color:var(--ink)">たった2回</b>。あとはおまけ。</p>
+    <button class="btn btn-main" id="startBtn" style="font-size:18px;padding:16px 30px">▶ ゲームをはじめる</button>
+    <p style="font-size:13px;color:var(--muted);font-weight:700;margin-top:12px">所要時間：だいたい3分くらい。詰むことはありません。</p>
+  </section>
+
+  <!-- GAME -->
+  <div id="gameArea" class="hidden">
+    <section class="stage" aria-label="部屋の様子">
+      <div class="room" id="roomScene">
+        <div class="room-label" id="roomLabel">1部屋目：ふわふわの部屋</div>
+        <!-- room1 objects -->
+        <div id="objRoom1">
+          <div class="bed"></div><div class="mat"></div><div class="box"></div><div class="redbtn"></div>
+          <div class="cushion" id="cushionObj"></div>
+          <div class="door"><span>次の部屋</span></div>
+        </div>
+        <!-- room2 objects -->
+        <div id="objRoom2" class="hidden">
+          <div class="pudding-label">山盛りプリン</div>
+          <div class="pudding"><div class="body"></div><div class="cherry"></div><div class="plate"></div></div>
+          <div class="slipfloor">ツルツル床 ✨ すべる</div>
+          <div class="door goal-door"><span>GOAL</span></div>
+        </div>
+
+        <div class="poyon-wrap floaty" id="poyonWrap" role="button" tabindex="0" aria-label="ぽよんをつつく">
+          <div class="speech" id="speech">ぽよ〜ん。ぼくが代わりに死ぬから、安心して選んでね。</div>
+          <svg id="poyonSvg" width="118" height="118" viewBox="0 0 120 120" aria-hidden="true">
+            <ellipse cx="60" cy="68" rx="42" ry="38" fill="#ffeef4" stroke="#253243" stroke-width="3"/>
+            <ellipse cx="44" cy="60" rx="6" ry="8" fill="#253243"/><ellipse cx="76" cy="60" rx="6" ry="8" fill="#253243"/>
+            <circle cx="42" cy="59" r="2" fill="#fff"/><circle cx="74" cy="59" r="2" fill="#fff"/>
+            <ellipse cx="34" cy="74" rx="8" ry="5" fill="#ffc2d4"/><ellipse cx="86" cy="74" rx="8" ry="5" fill="#ffc2d4"/>
+            <path d="M52 76 Q60 82 68 76" stroke="#253243" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <ellipse cx="42" cy="106" rx="10" ry="5" fill="#ffe08a" stroke="#253243" stroke-width="2.5"/>
+            <ellipse cx="78" cy="106" rx="10" ry="5" fill="#ffe08a" stroke="#253243" stroke-width="2.5"/>
+          </svg>
+          <svg id="ghostSvg" class="hidden" width="118" height="118" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="26" r="10" fill="none" stroke="#ffd166" stroke-width="4"/>
+            <path d="M28 92 Q28 48 60 48 Q92 48 92 92 L82 82 L72 92 L60 82 L48 92 L38 82 Z" fill="#e7f5ff" stroke="#74c0fc" stroke-width="3" opacity=".95"/>
+            <circle cx="48" cy="70" r="4" fill="#253243"/><circle cx="72" cy="70" r="4" fill="#253243"/>
+            <ellipse cx="60" cy="82" rx="5" ry="7" fill="#253243"/>
+          </svg>
+        </div>
+      </div>
+      <div class="inv"><span class="inv-label">🎒 ぽよんの持ち物（死んでもなくならない・やさしい）</span><div id="invList" style="display:flex;flex-wrap:wrap;gap:7px;width:100%"></div></div>
+    </section>
+
+    <section class="panel">
+      <div class="story" id="storyText"></div>
+      <div class="hint" id="hintBox"></div>
+      <div class="choices" id="choices"></div>
+      <div class="clearbox" id="clearBox">
+        <div class="confetti">🎉 ✨ 🎊 ✨ 🎉</div>
+        <h2 style="font-size:30px;margin:10px 0">脱出成功！</h2>
+        <p style="line-height:1.9;font-weight:700;color:var(--muted)" id="clearStats"></p>
+        <button class="btn btn-main" id="replayBtn">🔁 もう一回あそぶ（死に方コンプを目指す）</button>
+        <button class="btn btn-ghost" id="freeBtn" style="margin-left:6px">ぽよんとぼーっとする</button>
+        <p id="freeText" class="hidden" style="font-weight:800;margin-top:14px">ぽよん「脱出したけど、とくに急ぐ用事もないし、ここでお昼寝しよ〜」<br>— おわり（ゆるい） —</p>
+      </div>
+    </section>
+
+    <div class="grid2">
+      <section class="panel" style="margin-top:0">
+        <h3 style="margin:0;font-size:17px">✅ やることリスト</h3>
+        <p style="margin:6px 0 0;color:var(--muted);font-weight:700;font-size:13px;line-height:1.6">上から順にやればクリア。迷ったらヒント通りに選べばOK。</p>
+        <ul class="checklist" id="checklist"></ul>
+      </section>
+      <section class="panel" style="margin-top:0">
+        <h3 style="margin:0;font-size:17px">💀 ゆる死コレクション <span style="color:var(--muted);font-size:13px" id="deathCountText"></span></h3>
+        <p style="margin:6px 0 0;color:var(--muted);font-weight:700;font-size:13px;line-height:1.6">死に方は全部で5種類。全部集めなくてもクリアできます。</p>
+        <div class="deaths" id="deathList"></div>
+      </section>
+    </div>
+    <p class="footer-note">ぽよんは痛くないし、悲しくもないそうです。本人いわく「死ぬの、ちょっと気持ちいいまである」。</p>
+  </div>
+</div>
+
+<!-- DEATH MODAL -->
+<div class="overlay" id="deathOverlay" role="dialog" aria-modal="true" aria-labelledby="deathTitle">
+  <div class="modal">
+    <div style="font-size:46px" id="deathEmoji">👻</div>
+    <p style="margin:0;font-weight:900;color:var(--coral);letter-spacing:.06em">ぽよん、ゆる〜く死んだ</p>
+    <h2 id="deathTitle">ぺちゃんこ</h2>
+    <p id="deathDesc"></p>
+    <p id="deathHint" style="background:#fff8db;border:2px solid #ffe066;border-radius:12px;padding:10px 12px;color:#5c4a00"></p>
+    <button class="btn btn-main" id="loopBtn" style="width:100%">🔁 ループする（1秒で戻ってくる）</button>
+    <p style="font-size:12px;margin-bottom:0">ペナルティ：なし。ほんとに、なし。</p>
+  </div>
+</div>
+
+<script>
+var DEATHS = {
+  sponge:{emoji:"🧽", title:"スポンジに ぺちゃんこ", desc:"上から巨大スポンジがドスン。ぽよんは薄〜くなって、静かに息をひきとった。痛くはなかったらしい。", hint:"💡 覚えた！ ボタンの下に <b>クッション</b> を置けば、スポンジを受け止められる。"},
+  nap:{emoji:"💤", title:"お昼寝で 永眠", desc:"ベッドがふわふわすぎた。ぽよんは「気持ちいい…このまま…」と言って、そのまま気持ちよく永眠した。幸せな死。", hint:"💡 これはただのおまけの死。クリアには関係ないけど、いい死だった。"},
+  melt:{emoji:"🍮", title:"プリンで とろける", desc:"プリンが美味しすぎた。ぽよんは幸せのあまり、プリンと同化してとろけた。溶けながら叫んだ——「プリンの下に、なんかある〜！」", hint:"💡 覚えた！ 次のループでは <b>「プリンの下を探る」</b> が選べるようになった。"},
+  slip:{emoji:"✨", title:"ツルッと 星になる", desc:"ツルツル床で盛大にすべった。ぽよんは回転しながら飛んでいき、小さな星になった。キラッ。", hint:"💡 覚えた！ この床は <b>滑り止め</b> がないと渡れない。プリンのあたりに何かあった気がする…"},
+  full:{emoji:"🎈", title:"おやつで パンク", desc:"部屋の隅のおやつを全部食べた。おなかが風船みたいに膨らんで、ポンッと割れた。中から紙吹雪が出た。めでたい。", hint:"💡 これはおまけの死。紙吹雪が出たから、実質お祝い。"}
+};
+var state;
+function freshState(){
+  return { started:false, room:1, loop:1, deaths:[], inv:[], flags:{}, message:"", sub:"", hint:"", pendingDeath:null, cleared:false, progress:0 };
+}
+state = freshState();
+
+var STEPS = [
+  {id:"mat", label:"マットをめくって 小さいカギを取る", room:1},
+  {id:"box", label:"小さいカギで 箱を開けて クッションを取る", room:1},
+  {id:"cushion", label:"ボタンの下に クッションを置く（※先にボタンを押して1回死ぬと確実）", room:1},
+  {id:"doorkey", label:"ボタンを押して ドアのカギを取る", room:1},
+  {id:"room2", label:"ドアを開けて 次の部屋へ行く", room:1},
+  {id:"melt", label:"プリンを食べて とろける（1回死んで秘密を知る）", room:2},
+  {id:"socks", label:"プリンの下から 滑り止めソックスを取る", room:2},
+  {id:"wear", label:"ソックスをはく", room:2},
+  {id:"goal", label:"ツルツル床を渡って GOALドアを開ける", room:2}
+];
+function hasInv(x){ return state.inv.indexOf(x)>=0; }
+function addInv(x){ if(!hasInv(x)) state.inv.push(x); }
+function stepDone(id){
+  var f=state.flags;
+  switch(id){
+    case "mat": return hasInv("小さいカギ")||f.boxOpened;
+    case "box": return hasInv("ふわふわクッション");
+    case "cushion": return !!f.cushionPlaced;
+    case "doorkey": return hasInv("ドアのカギ");
+    case "room2": return state.room===2||state.cleared;
+    case "melt": return !!f.knowsSocks;
+    case "socks": return hasInv("滑り止めソックス");
+    case "wear": return !!f.wearingSocks;
+    case "goal": return state.cleared;
+  } return false;
+}
+function currentHint(){
+  var f=state.flags;
+  if(state.cleared) return "🎉 もうクリア済み。あとは死に方コンプか、お昼寝でもどうぞ。";
+  if(state.room===1){
+    if(!hasInv("小さいカギ") && !f.boxOpened) return "ヒント：まずは「マットをめくる」を選んでみて。カギがあるよ。";
+    if(!hasInv("ふわふわクッション")) return "ヒント：小さいカギで「箱を開ける」。中にクッションが入ってるよ。";
+    if(!f.knowsButton && !f.cushionPlaced) return "ヒント：思い切って「赤いボタンを押す」。ぽよんが1回死ぬけど、それで安全な押し方が分かるよ（本当に大丈夫）。";
+    if(!f.cushionPlaced) return "ヒント：「ボタンの下にクッションを置く」を選んでから、ボタンを押そう。";
+    if(!hasInv("ドアのカギ")) return "ヒント：クッションを置いたから安全。「赤いボタンを押す」でカギが出てくるよ。";
+    return "ヒント：「ドアを開ける」で次の部屋へ。簡単だったね。";
+  }else{
+    if(!f.knowsSocks) return "ヒント：まずは「山盛りプリンを食べる」。ぽよんがとろけて死ぬけど、大事な秘密を教えてくれるよ。";
+    if(!hasInv("滑り止めソックス")) return "ヒント：「プリンの下を探る」で滑り止めソックスが取れるよ。";
+    if(!f.wearingSocks) return "ヒント：「ソックスをはく」を選ぼう。それだけ。";
+    return "ヒント：「GOALドアを開ける」で脱出！おつかれさま。";
+  }
+}
+function say(t){ document.getElementById("speech").textContent=t; }
+var POYON_LINES=["ぽよ〜ん","死んでもだいじょうぶ〜","いてて…いや、痛くないよ","ぼく、ループ慣れてきた","つぎはうまく死ぬね","ふわふわ〜"];
+function render(){
+  document.getElementById("loopBadge").textContent=state.loop;
+  document.getElementById("deathBadge").textContent=state.deaths.length+" / 5";
+  document.getElementById("statLoop").textContent=state.loop;
+  document.getElementById("statRoom").textContent=state.cleared?"★":state.room;
+  document.getElementById("statRoomName").textContent=state.cleared?"脱出成功！":(state.room===1?"ふわふわの部屋":"おやつとツルツルの部屋");
+  var done=STEPS.filter(function(s){return stepDone(s.id)}).length;
+  var pct=Math.round(done/STEPS.length*100);
+  document.getElementById("statProg").textContent=pct+"%";
+  document.getElementById("roomLabel").textContent=state.room===1?"1部屋目：ふわふわの部屋":"2部屋目：おやつとツルツルの部屋（最後）";
+  document.getElementById("objRoom1").classList.toggle("hidden",state.room!==1);
+  document.getElementById("objRoom2").classList.toggle("hidden",state.room!==2);
+  document.getElementById("cushionObj").classList.toggle("show",!!state.flags.cushionPlaced);
+  // inventory
+  var inv=document.getElementById("invList");
+  if(state.inv.length===0){ inv.innerHTML='<span class="chip empty">まだ何もない（大丈夫、すぐ見つかる）</span>'; }
+  else{ inv.innerHTML=state.inv.map(function(x){return '<span class="chip">🎒 '+x+'</span>'}).join(""); }
+  // story
+  document.getElementById("storyText").innerHTML=state.message+(state.sub?'<small>'+state.sub+'</small>':"");
+  document.getElementById("hintBox").innerHTML="💡 "+currentHint();
+  // checklist
+  document.getElementById("checklist").innerHTML=STEPS.map(function(s){
+    var d=stepDone(s.id);
+    return '<li class="'+(d?"done":"")+'"><span class="check">'+(d?"✓":"・")+'</span><span>'+s.label+(s.room===2&&state.room===1?' <span style="color:var(--muted)">（次の部屋）</span>':"")+'</span></li>';
+  }).join("");
+  // deaths
+  document.getElementById("deathCountText").textContent="（"+state.deaths.length+" / 5）";
+  document.getElementById("deathList").innerHTML=Object.keys(DEATHS).map(function(k){
+    var got=state.deaths.indexOf(k)>=0, d=DEATHS[k];
+    return '<div class="death-item '+(got?"got":"")+'">'+(got?d.emoji+" "+d.title:"？？？")+'<span>'+(got?"コレクション済み":"まだ見てない死に方")+'</span></div>';
+  }).join("");
+  renderChoices();
+  document.getElementById("clearBox").classList.toggle("show",state.cleared);
+}
+function choiceBtn(icon,title,sub,cls,fn){
+  var b=document.createElement("button"); b.className="choice "+(cls||"");
+  b.innerHTML='<span class="ico">'+icon+'</span><span>'+title+(sub?'<small>'+sub+'</small>':"")+'</span>';
+  b.addEventListener("click",fn); return b;
+}
+function renderChoices(){
+  var box=document.getElementById("choices"); box.innerHTML="";
+  if(state.cleared||state.pendingDeath) return;
+  var f=state.flags;
+  if(state.room===1){
+    if(!hasInv("小さいカギ")&&!f.boxOpened) box.appendChild(choiceBtn("🟥","マットをめくる","たぶん何かある。定番だし。","primary",actMat));
+    box.appendChild(choiceBtn("📦","箱を開ける", hasInv("小さいカギ")?"カギがあるから開くはず":"カギがいるみたい", "", actBox));
+    if(hasInv("ふわふわクッション")&&f.knowsButton&&!f.cushionPlaced) box.appendChild(choiceBtn("🛋️","ボタンの下にクッションを置く","覚えた安全対策。これ大事","primary",actCushion));
+    box.appendChild(choiceBtn("🔴","赤いボタンを押す", f.cushionPlaced?"クッション置いたから安全なはず":(f.knowsButton?"クッションなしだと、またぺちゃんこ":"押したくなるよね。押そう"), f.cushionPlaced?"primary":"danger", actButton));
+    box.appendChild(choiceBtn("🚪","ドアを開ける", hasInv("ドアのカギ")?"カギがある！開く！":"カギがかかってる", hasInv("ドアのカギ")?"primary":"", actDoor1));
+    box.appendChild(choiceBtn("🛏️","ベッドでお昼寝する","気持ちよさそう。とても。","danger",function(){die("nap")}));
+    box.appendChild(choiceBtn("🍪","隅のおやつを全部食べる","小腹がすいた","danger",function(){die("full")}));
+  }else{
+    if(!f.knowsSocks) box.appendChild(choiceBtn("🍮","山盛りプリンを食べる","美味しそうすぎて危ない香り","primary",function(){die("melt")}));
+    if(f.knowsSocks&&!hasInv("滑り止めソックス")) box.appendChild(choiceBtn("🧦","プリンの下を探る","ぽよんの遺言（？）通り探す","primary",actSearchPudding));
+    if(hasInv("滑り止めソックス")&&!f.wearingSocks) box.appendChild(choiceBtn("👣","ソックスをはく","滑り止め付き。安心","primary",actWear));
+    box.appendChild(choiceBtn("✨","ツルツル床を進む", f.wearingSocks?"ソックスはいたから滑らない":"素足だと…すべりそう","danger",actSlipFloor));
+    box.appendChild(choiceBtn("🚪","GOALドアを開ける", f.wearingSocks?"床を渡ればゴール！":"床の向こうにある", f.wearingSocks?"primary":"", actGoal));
+    box.appendChild(choiceBtn("🍮","プリンをもう一口食べる","やっぱり食べたい","danger",function(){die("melt")}));
+  }
+}
+function setStory(m,s){ state.message=m; state.sub=s||""; }
+function squish(){ var w=document.getElementById("poyonWrap"); w.classList.remove("squish"); void w.offsetWidth; w.classList.add("squish"); }
+/* actions */
+function actMat(){ addInv("小さいカギ"); setStory("マットの下に、小さいカギがあった！\nぽよん「やっぱりね。定番だね。」","カギは持ち物に入った。次は箱を開けよう。"); say("カギ、みっけ〜"); squish(); render(); }
+function actBox(){ var f=state.flags;
+  if(f.boxOpened){ setStory("箱はもう空っぽ。ぽよんが中に入ろうとしたので止めた。","クッションはもう持ってるよ。"); }
+  else if(!hasInv("小さいカギ")){ setStory("箱はカギがかかってる。ぽよんが叩いたら「コン」と良い音がしただけだった。","先にマットをめくってカギを取ろう。"); say("カギがいるって〜"); }
+  else{ f.boxOpened=true; addInv("ふわふわクッション"); setStory("箱が開いた！中には ふわふわクッション と、メモ。\nメモ：「ボタンは危ない。でも下に何か置けば…？」","クッションを手に入れた。使い道は、ボタンを押してみると分かる…かも。"); say("クッション、ふわふわ〜"); }
+  squish(); render(); }
+function actCushion(){ state.flags.cushionPlaced=true; setStory("ボタンの真下にクッションを置いた。完璧な構え。\nぽよん「これでスポンジが来ても安心だね（たぶん）」","さあ、安心してボタンを押そう。"); say("準備ばっちり〜"); squish(); render(); }
+function actButton(){ var f=state.flags;
+  if(!f.cushionPlaced){ die("sponge"); return; }
+  if(hasInv("ドアのカギ")){ setStory("もう一度押したら、スポンジがまた落ちてきて、クッションの上でぽよんぽよん跳ねた。楽しい。","カギはもう持ってる。ドアへ行こう。"); squish(); render(); return; }
+  addInv("ドアのカギ"); setStory("ボタンを押した！巨大スポンジが落ちてきたけど、クッションがふわっと受け止めた！\nスポンジの中から ドアのカギ がコロンと出てきた。","やった、死ななかった！（たまにはそういうこともある）"); say("死ななかった！レア！"); squish(); render(); }
+function actDoor1(){
+  if(!hasInv("ドアのカギ")){ setStory("ドアはカギがかかってる。ぽよんが体当たりしたら、ふわふわなので跳ね返された。痛くない。","ドアのカギは、赤いボタンの仕掛けの中にあるみたい。"); say("かたい〜（ぼくはやわらかい）"); squish(); render(); return; }
+  state.room=2; setStory("カチッ。ドアが開いた！\n次の部屋は、おやつのいい匂いと、やけにツルツルした床の部屋だった。ゴールは目の前。","最後の部屋だよ。ここも簡単。プリンに注目。"); say("つぎの部屋だ〜"); render(); }
+function actSearchPudding(){ addInv("滑り止めソックス"); setStory("プリンの下を探ったら、滑り止めソックスが出てきた！\nなんでプリンの下にあったのかは、誰にも分からない。","ソックスを手に入れた。あとは はく だけ。"); say("ソックスあった〜"); squish(); render(); }
+function actWear(){ state.flags.wearingSocks=true; setStory("ソックスをはいた。滑り止めのゴムが心強い。\nぽよん「これ、もう滑らない気がする。根拠はないけど」","根拠はある。ゲームだから。GOALへ進もう。"); say("準備OK〜"); squish(); render(); }
+function actSlipFloor(){
+  if(state.flags.wearingSocks){ setStory("ツルツル床を、シャーッと滑らずに歩けた。ソックスすごい。\nGOALドアの前に到着！","あとはドアを開けるだけ。"); say("すべらなかった〜"); squish(); render(); }
+  else{ die("slip"); } }
+function actGoal(){
+  if(!state.flags.wearingSocks){ setStory("GOALドアはツルツル床の向こう。手を伸ばしたけど、届かない。ぽよんの手は短い。","先に滑り止めソックスをはいて床を渡ろう。"); say("手、短いんだよね〜"); squish(); render(); return; }
+  state.cleared=true;
+  document.getElementById("clearStats").innerHTML="ループ <b>"+state.loop+"回</b> ／ ゆる死 <b>"+state.deaths.length+"種類</b> で脱出しました。<br>ぽよんは無事（何回か死んだけど）です。おつかれさま、焦らず最後まで来たね。";
+  setStory("GOALドアが開いた！外の光！自由！\nぽよんは外に出て、深呼吸して、すぐその場でお昼寝を始めた。脱出しても、やることは同じだった。","クリア！下のボタンから、死に方コンプリートを目指して遊び直せます。");
+  say("脱出〜！お昼寝しよ〜"); render(); }
+/* death */
+function die(kind){
+  var f=state.flags;
+  if(kind==="sponge") f.knowsButton=true;
+  if(kind==="melt") f.knowsSocks=true;
+  if(state.deaths.indexOf(kind)<0) state.deaths.push(kind);
+  state.pendingDeath=kind;
+  var d=DEATHS[kind];
+  document.getElementById("deathEmoji").textContent=d.emoji;
+  document.getElementById("deathTitle").textContent=d.title;
+  document.getElementById("deathDesc").innerHTML=d.desc+"<br><b>でも大丈夫。</b>ぽよんはループで戻ってきます。持ち物も、覚えたことも、そのままです。";
+  document.getElementById("deathHint").innerHTML=d.hint;
+  document.getElementById("poyonSvg").classList.add("hidden");
+  document.getElementById("ghostSvg").classList.remove("hidden");
+  document.getElementById("poyonWrap").classList.add("ghost");
+  say("しんだ〜（ゆるく）");
+  render();
+  document.getElementById("deathOverlay").classList.add("show");
+}
+document.getElementById("loopBtn").addEventListener("click",function(){
+  var kind=state.pendingDeath; state.pendingDeath=null; state.loop++;
+  document.getElementById("deathOverlay").classList.remove("show");
+  document.getElementById("poyonSvg").classList.remove("hidden");
+  document.getElementById("ghostSvg").classList.add("hidden");
+  document.getElementById("poyonWrap").classList.remove("ghost");
+  var msgs={
+    sponge:"ループ！ぽよんが戻ってきた。\n「スポンジ、ふわふわだったよ。次はクッション置こ？」",
+    nap:"ループ！ぽよんが戻ってきた。\n「よく寝た〜。死ぬほど寝た、文字通り」",
+    melt:"ループ！ぽよんが戻ってきた（プリンの匂いがする）。\n「プリンの下、探してみて！絶対なんかある！」",
+    slip:"ループ！ぽよんが戻ってきた。\n「星になるの、ちょっと楽しかった。でも次は滑り止めで渡りたいな」",
+    full:"ループ！ぽよんが戻ってきた。\n「紙吹雪、きれいだったね。また食べすぎちゃうかも」"
+  };
+  setStory(msgs[kind]||"ループ！ぽよんが戻ってきた。","ループ "+state.loop+" 回目。焦らなくて大丈夫。");
+  say("ただいま〜（死んでた）"); squish(); render();
+});
+/* start / replay */
+document.getElementById("startBtn").addEventListener("click",function(){
+  state.started=true;
+  document.getElementById("titleScreen").classList.add("hidden");
+  document.getElementById("gameArea").classList.remove("hidden");
+  setStory("ここは「ふわふわの部屋」。出口のドアにはカギがかかってる。\nゆるキャラの ぽよん と一緒に、のんびり脱出しよう。危ない目にあうのは、ぽよんだけ。","まずは下のボタンから行動を選んでね。ヒントはずっと下に出てるよ。");
+  say("ぽよ〜ん。よろしくね"); render();
+  document.getElementById("gameArea").scrollIntoView({behavior:"smooth",block:"start"});
+});
+document.getElementById("replayBtn").addEventListener("click",function(){
+  var keepDeaths=state.deaths.slice();
+  state=freshState(); state.started=true; state.deaths=keepDeaths;
+  document.getElementById("poyonSvg").classList.remove("hidden");
+  document.getElementById("ghostSvg").classList.add("hidden");
+  setStory("また最初から。でも死に方コレクションは残ってるから、コンプリートの続きから楽しめるよ。\nぽよん「何回でも死ぬよ〜（ゆるく）」","目指せ、全5種類。");
+  say("またよろしく〜"); render();
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+document.getElementById("freeBtn").addEventListener("click",function(){ document.getElementById("freeText").classList.remove("hidden"); });
+document.getElementById("poyonWrap").addEventListener("click",function(){ say(POYON_LINES[Math.floor(Math.random()*POYON_LINES.length)]); squish(); });
+render();
+</script>
+</body>
+</html>

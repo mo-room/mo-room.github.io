@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ぽよんゆきだるまパズル</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --sky-top: #bfe6f7;
+        --sky-bottom: #eef9ff;
+        --ink: #23405a;
+        --ink-soft: #4a6a86;
+        --panel: #ffffff;
+        --panel-line: #b9d9ea;
+        --wood: #a9743f;
+        --wood-dark: #7d5327;
+        --snow-cell: #ffffff;
+        --snow-line: #cfe8f5;
+        --trail: #c9d9e2;
+        --trail-line: #a9c2d2;
+        --rock: #8d9aa6;
+        --rock-dark: #6d7a86;
+        --goal: #e4572e;
+        --accent: #e4572e;
+        --accent-soft: #ff8c5a;
+        --btn: #ffffff;
+        --btn-line: #9ec7de;
+        --bubble: #ffffff;
+        --shadow: rgba(35, 64, 90, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --sky-top: #0e2238;
+          --sky-bottom: #1d3d5c;
+          --ink: #eaf6ff;
+          --ink-soft: #b7d2e8;
+          --panel: #17334e;
+          --panel-line: #33597a;
+          --wood: #8a5f31;
+          --wood-dark: #684620;
+          --snow-cell: #eaf6ff;
+          --snow-line: #b9d9ea;
+          --trail: #3c5a75;
+          --trail-line: #2c4763;
+          --rock: #5f7183;
+          --rock-dark: #47596a;
+          --goal: #ff7a4d;
+          --accent: #ff8c5a;
+          --accent-soft: #ffab85;
+          --btn: #1d3d5c;
+          --btn-line: #3f6d96;
+          --bubble: #ffffff;
+          --shadow: rgba(0, 0, 0, 0.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+        color: var(--ink);
+        background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+        min-height: 100vh;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font-family: inherit;
+        font-weight: 700;
+        color: var(--ink);
+        background: var(--btn);
+        border: 2px solid var(--btn-line);
+        border-radius: 14px;
+        min-height: 44px;
+        padding: 6px 14px;
+        font-size: 16px;
+        cursor: pointer;
+        box-shadow: 0 2px 0 var(--shadow);
+      }
+      button:active { transform: translateY(2px); box-shadow: none; }
+      .wrap { max-width: 560px; margin: 0 auto; padding: 10px 12px 28px; }
+
+      /* ---------- title ---------- */
+      #titleScreen { text-align: center; padding-top: 26px; }
+      #titleScreen h1 {
+        font-size: clamp(30px, 9vw, 44px);
+        font-weight: 800;
+        margin: 6px 0 2px;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        user-select: none;
+        line-height: 1.25;
+      }
+      #titleScreen .sub { color: var(--ink-soft); font-weight: 700; margin: 4px 0 14px; font-size: 16px; }
+      .title-art { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 8px 0 4px; }
+      #startBtn {
+        font-size: 22px; padding: 12px 34px; border-radius: 999px;
+        background: var(--accent); border-color: var(--accent); color: #fff;
+        box-shadow: 0 4px 0 rgba(0,0,0,0.18);
+        margin-top: 14px;
+      }
+      .meigen { margin: 26px 0 0; font-size: 12px; font-weight: 500; color: var(--ink-soft); opacity: 0.75; letter-spacing: 0.03em; }
+      #debugSelect { display: none; margin-top: 18px; }
+      #debugSelect p { margin: 0 0 8px; font-weight: 700; color: var(--ink-soft); font-size: 14px; }
+      #debugSelect .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      #debugSelect button { min-width: 52px; }
+
+      /* ---------- game layout ---------- */
+      #gameScreen { display: none; }
+      .topbar { display: flex; align-items: center; gap: 8px; }
+      .topbar .spacer { flex: 1; }
+      #quitBtn, #soundBtn { min-width: 48px; padding: 6px 10px; font-size: 15px; }
+      #qLabel { font-weight: 800; font-size: 18px; }
+      .qdots { display: flex; gap: 5px; align-items: center; }
+      .qdot { width: 13px; height: 13px; border-radius: 50%; background: var(--panel); border: 2px solid var(--btn-line); }
+      .qdot.done { background: var(--accent-soft); border-color: var(--accent); }
+      .qdot.now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+      .snowman-strip {
+        display: flex; align-items: center; gap: 10px;
+        background: var(--panel); border: 2px solid var(--panel-line); border-radius: 16px;
+        padding: 6px 12px; margin: 10px 0;
+      }
+      .snowman-strip .cap { font-weight: 800; font-size: 14px; color: var(--ink-soft); }
+      .snowman-strip .part-name { font-weight: 800; font-size: 16px; }
+      #snowmanSvg { flex: none; }
+      .pop { animation: pop 0.5s ease; }
+      @keyframes pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+      .hud { display: flex; gap: 8px; margin: 4px 0 10px; }
+      .hud .box {
+        flex: 1; background: var(--panel); border: 2px solid var(--panel-line); border-radius: 14px;
+        padding: 6px 10px; text-align: center;
+      }
+      .hud .lab { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+      .hud .num { font-size: 26px; font-weight: 800; line-height: 1.1; }
+      .hud .num small { font-size: 14px; color: var(--ink-soft); }
+
+      /* ---------- board ---------- */
+      #stage { position: relative; width: 100%; max-width: 480px; margin: 0 auto; }
+      #board {
+        display: grid; gap: 3px; padding: 8px;
+        background: var(--wood); border: 3px solid var(--wood-dark); border-radius: 18px;
+        touch-action: none; user-select: none;
+        box-shadow: 0 6px 18px var(--shadow);
+      }
+      .cell { aspect-ratio: 1 / 1; border-radius: 22%; position: relative; }
+      .cell.snow { background: var(--snow-cell); border: 2px solid var(--snow-line); }
+      .cell.snow::after {
+        content: "✦"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: #bfe0f2; font-size: 13px;
+      }
+      .cell.trail { background: var(--trail); border: 2px solid var(--trail-line); }
+      .cell.trail::after {
+        content: ""; position: absolute; left: 50%; top: 50%; width: 34%; height: 22%;
+        transform: translate(-50%, -50%); border-radius: 50%;
+        background: rgba(255,255,255,0.35);
+      }
+      .cell.rock { background: var(--rock); border: 2px solid var(--rock-dark); border-radius: 32% 40% 30% 42%; }
+      .cell.goal {
+        background: repeating-linear-gradient(45deg, #f6c453 0 10px, #f2b63d 10px 20px);
+        border: 3px solid var(--goal); border-radius: 14px;
+      }
+      .cell.goal .goal-num {
+        position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        font-weight: 800; color: #7a2d10; line-height: 1;
+      }
+      .cell.goal .goal-num .g-lab { font-size: 10px; letter-spacing: 0.08em; }
+      .cell.goal .goal-num .g-val { font-size: clamp(18px, 6vw, 28px); }
+      .cell.start { background: var(--trail); border: 2px dashed var(--trail-line); }
+
+      #ballGroup {
+        position: absolute; left: 0; top: 0; width: 0; height: 0;
+        transition: transform 0.18s ease;
+        z-index: 5; pointer-events: none;
+      }
+      #ballWrap { position: absolute; transform: translate(-50%, -58%); text-align: center; }
+      #ball {
+        margin: 0 auto; border-radius: 50%;
+        background: radial-gradient(circle at 32% 28%, #ffffff 0%, #fdfdff 45%, #dceefb 100%);
+        border: 2px solid #b9d9ea;
+        box-shadow: 0 4px 8px rgba(35,64,90,0.25);
+        transition: width 0.18s ease, height 0.18s ease;
+        position: relative;
+      }
+      #ball .size-badge {
+        position: absolute; right: -8px; top: -8px; min-width: 26px; height: 26px; padding: 0 5px;
+        border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: 14px;
+        display: flex; align-items: center; justify-content: center; border: 2px solid #fff;
+      }
+      #poyon { position: absolute; transition: left 0.18s ease, top 0.18s ease; }
+      .shake { animation: shake 0.3s ease; }
+      @keyframes shake { 0%,100% { margin-left: 0; } 25% { margin-left: -5px; } 75% { margin-left: 5px; } }
+      /* 貯め: ゆきだまが もぞもぞと 小刻みに ゆれる（中で なにか うごいている感じ） */
+      .mozo { animation: mozo 0.15s ease-in-out infinite; }
+      @keyframes mozo {
+        0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+        20% { transform: translate(-2.5px, 1px) rotate(-2.5deg) scale(1.05, 0.94); }
+        45% { transform: translate(2.5px, -1.5px) rotate(2.5deg) scale(0.95, 1.06); }
+        70% { transform: translate(-2px, -2px) rotate(-1.5deg) scale(1.04, 0.97); }
+        88% { transform: translate(1.5px, 1.5px) rotate(1.5deg) scale(0.97, 1.03); }
+      }
+
+      .bubble {
+        position: absolute; z-index: 8; max-width: 210px; min-width: 90px;
+        background: var(--bubble); color: #23405a; border: 2px solid #b9d9ea; border-radius: 14px;
+        padding: 7px 11px; font-weight: 700; font-size: 15px; line-height: 1.45;
+        box-shadow: 0 3px 8px var(--shadow);
+        opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+      }
+      .bubble.show { opacity: 1; }
+      .bubble::after {
+        content: ""; position: absolute; left: var(--tail-x, 50%); bottom: -9px;
+        transform: translateX(-50%);
+        border: 9px solid transparent; border-top-color: #b9d9ea; border-bottom: 0;
+      }
+
+      /* ---------- under board: sign + fuwamon ---------- */
+      .under { display: flex; gap: 10px; align-items: stretch; margin-top: 12px; }
+      .sign {
+        flex: 1.4; background: var(--wood); color: #fff7e8; border: 3px solid var(--wood-dark);
+        border-radius: 12px; padding: 9px 13px; font-weight: 700; font-size: 15px; line-height: 1.55;
+        box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15);
+        display: flex; align-items: center;
+      }
+      .fuwa-zone { flex: 1; position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 96px; }
+      #fuwaBubble { bottom: 78px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 190px; }
+      #fuwaBubble::after { left: 50%; }
+      .zzz { animation: zfloat 2.6s ease-in-out infinite; display: inline-block; }
+      @keyframes zfloat { 0%,100% { transform: translateY(0); opacity: 0.85; } 50% { transform: translateY(-5px); opacity: 1; } }
+
+      /* ---------- ホワイトふわもん ---------- */
+      .white-fuwa {
+        position: absolute; z-index: 9; width: max-content; text-align: center;
+        pointer-events: none; animation: wfFly 3.4s ease-in forwards;
+      }
+      .white-fuwa .wf-bubble { position: relative; opacity: 1; margin: 0 auto 2px; width: max-content; text-align: center; line-height: 1.4; }
+      @keyframes wfFly {
+        0% { opacity: 0; transform: translate(-50%, -55%) scale(0.4) rotate(0deg); }
+        14% { opacity: 1; transform: translate(-38%, -85%) scale(1) rotate(3deg); }
+        45% { transform: translate(6%, -170px) scale(1) rotate(-3deg); }
+        72% { opacity: 1; }
+        100% { opacity: 0; transform: translate(150px, -360px) scale(1) rotate(4deg); }
+      }
+      button:disabled { opacity: 0.45; cursor: default; }
+      @media (prefers-reduced-motion: reduce) {
+        .zzz, .pop, .white-fuwa, .mozo { animation: none; }
+        #ballGroup { transition: none; }
+      }
+
+      /* ---------- controls ---------- */
+      .controls { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+      .dpad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); gap: 4px; flex: none; }
+      .dpad button { font-size: 22px; padding: 0; border-radius: 12px; min-height: 54px; }
+      .dpad .up { grid-area: 1 / 2; } .dpad .left { grid-area: 2 / 1; }
+      .dpad .right { grid-area: 2 / 3; } .dpad .down { grid-area: 3 / 2; }
+      .side-btns { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+      .side-btns button { font-size: 17px; padding: 10px; }
+
+      /* ---------- overlays ---------- */
+      .overlay {
+        position: absolute; inset: 0; z-index: 20; display: none;
+        align-items: center; justify-content: center; padding: 16px;
+        background: rgba(14, 34, 56, 0.45); border-radius: 18px;
+      }
+      .overlay.show { display: flex; }
+      .overlay .card {
+        background: var(--panel); border: 3px solid var(--panel-line); border-radius: 20px;
+        padding: 20px 22px; text-align: center; max-width: 340px; width: 100%;
+        box-shadow: 0 10px 30px var(--shadow);
+      }
+      .overlay .card h2 { margin: 0 0 6px; font-size: 28px; font-weight: 800; }
+      .overlay .card p { margin: 4px 0 14px; font-weight: 700; color: var(--ink-soft); }
+      .overlay .card button { font-size: 19px; padding: 10px 26px; border-radius: 999px; background: var(--accent); border-color: var(--accent); color: #fff; }
+
+      #celebration { display: none; text-align: center; padding-top: 14px; position: relative; overflow: hidden; }
+      #celebration h2 { font-size: clamp(28px, 8vw, 38px); font-weight: 800; margin: 8px 0 4px; }
+      .celeb-stage { display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin-top: 6px; }
+      .celeb-char { position: relative; width: 118px; }
+      .celeb-char .bubble { position: relative; opacity: 1; margin: 0 auto 8px; }
+      .celeb-char .bubble::after { left: 50%; }
+      .snowman-char { width: auto; }
+      .celeb-char .bubble.snowman-bubble {
+        width: max-content; opacity: 0; transition: opacity 0.7s ease;
+      }
+      .celeb-char .bubble.snowman-bubble.show { opacity: 1; }
+      .flake { position: absolute; top: -20px; color: #fff; opacity: 0.9; animation: fall linear forwards; pointer-events: none; }
+      @keyframes fall { to { transform: translateY(105vh) rotate(200deg); } }
+      #againBtn { font-size: 19px; padding: 11px 28px; border-radius: 999px; background: var(--accent); border-color: var(--accent); color: #fff; margin-top: 16px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <!-- ===== title ===== -->
+      <section id="titleScreen">
+        <div class="title-art" id="titleArt"></div>
+        <h1 id="gameTitle">ぽよん<br />ゆきだるまパズル</h1>
+        <p class="sub">ゆきだまを ころがして、ゆきだるまを つくろう</p>
+        <button id="startBtn">▶ スタート</button>
+        <p class="meigen">頭を使うのは、遊ぶ側の担当でございます</p>
+        <div id="debugSelect">
+          <p>デバッグ：もんだいを えらぶ</p>
+          <div class="row" id="debugRow"></div>
+        </div>
+      </section>
+
+      <!-- ===== game ===== -->
+      <section id="gameScreen">
+        <div class="topbar">
+          <button id="quitBtn">⏹ やめる</button>
+          <span class="spacer"></span>
+          <span id="qLabel">だい1もん</span>
+          <span class="qdots" id="qDots"></span>
+          <span class="spacer"></span>
+          <button id="soundBtn" aria-label="おとの オン・オフ">🔊</button>
+        </div>
+
+        <div class="snowman-strip">
+          <span id="stripSnowman"></span>
+          <div>
+            <div class="cap">ゆきだるま</div>
+            <div class="part-name" id="partName">まだ まっしろな ゆきだけ</div>
+          </div>
+        </div>
+
+        <div class="hud">
+          <div class="box">
+            <div class="lab">いまの ゆきだま</div>
+            <div class="num"><span id="nowSize">1</span><small> の おおきさ</small></div>
+          </div>
+          <div class="box">
+            <div class="lab">ゴールの おおきさ</div>
+            <div class="num"><span id="goalSize">7</span><small> ちょうど</small></div>
+          </div>
+        </div>
+
+        <div id="stage">
+          <div id="board"></div>
+          <div id="ballGroup">
+            <div id="ballWrap">
+              <div id="poyon"></div>
+              <div id="ball"><span class="size-badge" id="ballBadge">1</span></div>
+            </div>
+          </div>
+          <div class="bubble" id="poyonBubble"></div>
+          <div class="overlay" id="clearOverlay">
+            <div class="card">
+              <h2 id="clearTitle">できた〜！</h2>
+              <p id="clearText">したの たまが できた！</p>
+              <button id="nextBtn">つぎへ ▶</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="under">
+          <div class="sign" id="signText"></div>
+          <div class="fuwa-zone">
+            <div class="bubble" id="fuwaBubble"></div>
+            <span id="fuwaArt"></span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="dpad">
+            <button class="up" data-dir="up" aria-label="うえ">▲</button>
+            <button class="left" data-dir="left" aria-label="ひだり">◀</button>
+            <button class="right" data-dir="right" aria-label="みぎ">▶</button>
+            <button class="down" data-dir="down" aria-label="した">▼</button>
+          </div>
+          <div class="side-btns">
+            <button id="restartBtn">↺ さいしょから</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== celebration ===== -->
+      <section id="celebration">
+        <h2>ゆきだるま かんせい！</h2>
+        <div class="celeb-stage">
+          <div class="celeb-char">
+            <div class="bubble">やった〜！<br />かんせいだ〜！</div>
+            <span id="celebPoyon"></span>
+          </div>
+          <div class="celeb-char snowman-char">
+            <div class="bubble snowman-bubble" id="snowmanBubble">さむい</div>
+            <span id="celebSnowman"></span>
+          </div>
+          <div class="celeb-char">
+            <div class="bubble">かんせい…！<br />いい ゆきだるま…</div>
+            <span id="celebFuwa"></span>
+          </div>
+        </div>
+        <button id="againBtn">タイトルへ もどる</button>
+      </section>
+    </div>
+
+    <script>
+      "use strict";
+      /* ================= art (inline SVG) ================= */
+      // ぽよん公式デザイン: 丸い身体に足だけ、かなりうすいピンク、足はうすめの黄色
+      function poyonSVG(size, opts) {
+        opts = opts || {};
+        var arms = opts.arms
+          ? '<circle cx="10" cy="46" r="6" fill="#ffe9f2" stroke="#f3c3d8" stroke-width="2"/><circle cx="90" cy="46" r="6" fill="#ffe9f2" stroke="#f3c3d8" stroke-width="2"/>'
+          : "";
+        var face = opts.stunned
+          ? // ぽかーん（呆然）: 点の目と小さく開いた丸い口＋汗
+            '<circle cx="38" cy="47" r="3" fill="#5a3a44"/><circle cx="62" cy="47" r="3" fill="#5a3a44"/>' +
+            '<ellipse cx="50" cy="62" rx="4.5" ry="6" fill="#5a3a44"/>' +
+            '<path d="M80 28 Q86 39 80 44 Q74 39 80 28 Z" fill="#7ec8e3" stroke="#5aa8c8" stroke-width="1.2"/>'
+          : opts.happy
+          ? // うれしそうな笑顔（お祝い画面専用）: ^^の目と開いた笑口
+            '<path d="M31 49 Q38 41 45 49" fill="none" stroke="#5a3a44" stroke-width="3.2" stroke-linecap="round"/>' +
+            '<path d="M55 49 Q62 41 69 49" fill="none" stroke="#5a3a44" stroke-width="3.2" stroke-linecap="round"/>' +
+            '<path d="M42 59 Q50 72 58 59 Q50 64 42 59 Z" fill="#5a3a44"/>'
+          : '<circle cx="38" cy="48" r="4" fill="#5a3a44"/><circle cx="62" cy="48" r="4" fill="#5a3a44"/>' +
+            '<path d="M44 62 Q50 57 56 62" fill="none" stroke="#5a3a44" stroke-width="3" stroke-linecap="round"/>';
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-hidden="true">' +
+          arms +
+          '<ellipse cx="36" cy="90" rx="11" ry="7" fill="#ffe9a8" stroke="#ecd27e" stroke-width="2"/>' +
+          '<ellipse cx="64" cy="90" rx="11" ry="7" fill="#ffe9a8" stroke="#ecd27e" stroke-width="2"/>' +
+          '<circle cx="50" cy="52" r="38" fill="#ffe9f2" stroke="#f3c3d8" stroke-width="2.5"/>' +
+          face +
+          '<circle cx="27" cy="59" r="6" fill="#ffd3e4" opacity="0.8"/><circle cx="73" cy="59" r="6" fill="#ffd3e4" opacity="0.8"/>' +
+          "</svg>"
+        );
+      }
+      // 眠そうな ふわもん（風船）
+      function fuwaSVG(size) {
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 110" aria-hidden="true">' +
+          '<path d="M50 84 Q44 94 50 100 Q56 106 50 110" fill="none" stroke="#9db8c9" stroke-width="2.5"/>' +
+          '<path d="M44 78 L56 78 L50 88 Z" fill="#cfe3ef" stroke="#9db8c9" stroke-width="2"/>' +
+          '<ellipse cx="50" cy="42" rx="36" ry="38" fill="#eaf6ff" stroke="#b9d9ea" stroke-width="2.5"/>' +
+          '<path d="M28 40 Q35 45 42 40" fill="none" stroke="#5a7186" stroke-width="3" stroke-linecap="round"/>' +
+          '<path d="M58 40 Q65 45 72 40" fill="none" stroke="#5a7186" stroke-width="3" stroke-linecap="round"/>' +
+          '<ellipse cx="50" cy="56" rx="5" ry="3.4" fill="#5a7186"/>' +
+          '<circle cx="24" cy="54" r="6" fill="#ffd3e4" opacity="0.7"/><circle cx="76" cy="54" r="6" fill="#ffd3e4" opacity="0.7"/>' +
+          '<text x="76" y="16" font-size="17" fill="#7fa8c4" font-weight="bold" class="zzz">z</text>' +
+          '<text x="86" y="8" font-size="12" fill="#7fa8c4" font-weight="bold" class="zzz">z</text>' +
+          "</svg>"
+        );
+      }
+      // ホワイトふわもん（いつもの ふわもん＝風船 の、真っ白バージョン）
+      // 丸い風船の体＋下の結び目とヒモ、眠そうな目と小さな口は通常のふわもんと同形。色だけ真っ白。
+      function whiteFuwaSVG(size) {
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 110" aria-hidden="true">' +
+          '<path d="M50 84 Q44 94 50 100 Q56 106 50 110" fill="none" stroke="#9db8c9" stroke-width="2.5"/>' +
+          '<path d="M44 78 L56 78 L50 88 Z" fill="#ffffff" stroke="#9db8c9" stroke-width="2"/>' +
+          '<ellipse cx="50" cy="42" rx="36" ry="38" fill="#ffffff" stroke="#9db8c9" stroke-width="2.5"/>' +
+          '<ellipse cx="36" cy="24" rx="13" ry="8" fill="#eaf6ff" opacity="0.95" transform="rotate(-18 36 24)"/>' +
+          '<path d="M28 40 Q35 45 42 40" fill="none" stroke="#5a7186" stroke-width="3" stroke-linecap="round"/>' +
+          '<path d="M58 40 Q65 45 72 40" fill="none" stroke="#5a7186" stroke-width="3" stroke-linecap="round"/>' +
+          '<ellipse cx="50" cy="56" rx="5" ry="3.4" fill="#5a7186"/>' +
+          '<circle cx="24" cy="54" r="6" fill="#ffd3e4" opacity="0.7"/><circle cx="76" cy="54" r="6" fill="#ffd3e4" opacity="0.7"/>' +
+          "</svg>"
+        );
+      }
+      // ゆきだるま: stage 0..5 で少しずつ完成
+      function snowmanSVG(stage, h) {
+        var w = Math.round(h * 0.78);
+        var parts = "";
+        if (stage >= 1) parts += '<ellipse cx="60" cy="118" rx="42" ry="34" fill="#ffffff" stroke="#b9d9ea" stroke-width="3"/>';
+        if (stage >= 2) parts += '<circle cx="60" cy="58" r="27" fill="#ffffff" stroke="#b9d9ea" stroke-width="3"/>';
+        if (stage >= 3) parts +=
+          '<circle cx="51" cy="52" r="3.4" fill="#23405a"/><circle cx="69" cy="52" r="3.4" fill="#23405a"/>' +
+          '<path d="M60 58 L84 64 L60 66 Z" fill="#e4572e"/>' +
+          '<path d="M50 72 Q60 78 70 72" fill="none" stroke="#23405a" stroke-width="2.6" stroke-linecap="round"/>';
+        if (stage >= 4) parts +=
+          '<path d="M22 108 L2 88 M2 88 L-4 96 M2 88 L6 78" stroke="#7d5327" stroke-width="4" fill="none" stroke-linecap="round" transform="translate(6,4)"/>' +
+          '<path d="M98 108 L118 88" stroke="#7d5327" stroke-width="4" stroke-linecap="round" transform="translate(-6,4)"/>' +
+          '<circle cx="60" cy="106" r="3.4" fill="#e4572e"/><circle cx="60" cy="122" r="3.4" fill="#e4572e"/>';
+        if (stage >= 5) parts +=
+          '<path d="M36 78 Q60 92 84 78 L84 90 Q60 104 36 90 Z" fill="#d63c2f"/>' +
+          '<rect x="78" y="86" width="10" height="16" rx="2" fill="#d63c2f"/>' +
+          '<path d="M38 36 L82 36 L74 12 L46 12 Z" fill="#7fa8c4" stroke="#5f87a3" stroke-width="2.5"/>' +
+          '<rect x="34" y="34" width="52" height="7" rx="3" fill="#5f87a3"/>';
+        if (stage === 0) parts = '<ellipse cx="60" cy="140" rx="46" ry="10" fill="#ffffff" stroke="#b9d9ea" stroke-width="2.5" stroke-dasharray="5 5"/>';
+        return '<svg width="' + w + '" height="' + h + '" viewBox="-8 0 136 152" aria-hidden="true">' + parts + "</svg>";
+      }
+
+      /* ================= levels (solver-verified) ================= */
+      // S=start .=snow #=rock G=goal / size = 1 + snow stepped on / goal needs exact target
+      var LEVELS = [
+        {
+          grid: ["S..G", ".##.", "...."], target: 7,
+          part: "したの たま", partDone: "したの たまが できた！",
+          sign: "ゆきを ふむと ゆきだまが おおきくなる。きた道を ひきかえすと、ふんだ ゆきは もどるよ。",
+          poyonStart: "ゆきだま、つくるぞ〜",
+          fuwa: "ねむい…でも みてる…"
+        },
+        {
+          grid: ["S....", "####.", "G....", "..###", "....."], target: 12,
+          part: "あたまの たま", partDone: "あたまの たまが できた！ のせたよ。",
+          sign: "したの ポケットの ゆきも つかうと、ちょうどに なるかも。",
+          poyonStart: "あたまの たま、いくぞ〜",
+          fuwa: "ポケット…きになる…"
+        },
+        {
+          grid: ["S...#", ".#.#G", ".#.#.", "...#.", "....."], target: 13,
+          part: "めと はな", partDone: "めと はなが ついた！",
+          sign: "いったり きたり、ゆきを おりまぜて ころがそう。",
+          poyonStart: "かざりの ゆき、ころがすぞ〜",
+          fuwa: "おりまぜるの、みてて あげる…"
+        },
+        {
+          grid: ["S.....", ".####.", "......", ".####.", "......", "G....."], target: 23,
+          part: "うでと ボタン", partDone: "うでと ボタンが ついた！",
+          sign: "ひろい ゆきはら。おおきすぎても はいれない、かぞえながら ころがそう。",
+          poyonStart: "ひろい…かぞえながら いくぞ〜",
+          fuwa: "ひろい…まよわないで… zz"
+        },
+        {
+          grid: ["S......", ".#####.", ".......", ".#####.", ".......", ".#####.", "G......"], target: 30,
+          part: "マフラーと ぼうし", partDone: "マフラーと ぼうしが ついた！",
+          sign: "さいごは おおきな ゆきだま。ゆきを なるべく あまさず ころがそう。",
+          poyonStart: "さいごの たま、おおきく するぞ〜",
+          fuwa: "さいご…ちゃんと みてる…"
+        }
+      ];
+
+      /* ================= audio ================= */
+      var audioCtx = null, soundOn = true;
+      function ac() {
+        if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function tone(freq, dur, type, vol, when) {
+        if (!soundOn) return;
+        var ctx = ac(); if (!ctx) return;
+        var t = ctx.currentTime + (when || 0);
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+      function sndMove(size) { tone(280 + size * 22, 0.12, "triangle", 0.16); tone(140, 0.07, "sine", 0.06); }
+      function sndBump() { tone(110, 0.14, "sine", 0.18); }
+      function sndWrong() { tone(196, 0.16, "square", 0.07); tone(165, 0.2, "square", 0.07, 0.1); }
+      function sndClear() { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.22, "triangle", 0.16, i * 0.11); }); }
+      function sndFinal() { [523, 659, 784, 1046, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.3, "triangle", 0.16, i * 0.13); }); }
+      function sndPop() {
+        if (!soundOn) return;
+        var ctx = ac(); if (!ctx) return;
+        var t = ctx.currentTime;
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(230, t);
+        o.frequency.exponentialRampToValueAtTime(760, t + 0.09);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + 0.22);
+      }
+
+      /* ================= state ================= */
+      var levelIdx = 0, clearedCount = 0;
+      var rows = 0, cols = 0, gridData = [], startPos = null, goalPos = null;
+      var pos = { r: 0, c: 0 }, visited = {}, path = [], size = 1, cleared = false;
+      var moveCount = 0, locked = false, whiteSpawned = false, poyonStunned = false;
+      var lastDir = "down", cellPx = 60, bubbleTimer = null, fuwaTimer = null;
+
+      var $ = function (id) { return document.getElementById(id); };
+      var boardEl = $("board"), stageEl = $("stage"), ballGroup = $("ballGroup"),
+          ballEl = $("ball"), poyonEl = $("poyon"), poyonBubble = $("poyonBubble"),
+          fuwaBubble = $("fuwaBubble");
+
+      function key(r, c) { return r + "," + c; }
+
+      /* ================= bubbles (speaker-owned) ================= */
+      function showBubble(el, text, ms) {
+        el.textContent = text;
+        el.classList.add("show");
+        var timerKey = el === poyonBubble ? "p" : "f";
+        if (timerKey === "p") { clearTimeout(bubbleTimer); bubbleTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 2600); }
+        else { clearTimeout(fuwaTimer); fuwaTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 3400); }
+      }
+      function sayPoyon(text, ms) { positionPoyonBubble(); showBubble(poyonBubble, text, ms); }
+      function sayFuwa(text, ms) { showBubble(fuwaBubble, text, ms); }
+
+      /* ================= rendering ================= */
+      function renderStrip(animate) {
+        var holder = $("stripSnowman");
+        holder.innerHTML = snowmanSVG(clearedCount, 74);
+        if (animate) { holder.classList.remove("pop"); void holder.offsetWidth; holder.classList.add("pop"); }
+        var names = ["まだ まっしろな ゆきだけ", "したの たま ✓", "あたま ✓", "めと はな ✓", "うでと ボタン ✓", "かんせい！🎉"];
+        $("partName").textContent = names[clearedCount];
+        var dots = "";
+        for (var i = 0; i < LEVELS.length; i++) {
+          dots += '<span class="qdot' + (i < clearedCount ? " done" : "") + (i === levelIdx ? " now" : "") + '"></span>';
+        }
+        $("qDots").innerHTML = dots;
+        $("qLabel").textContent = "だい" + (levelIdx + 1) + "もん";
+      }
+
+      function buildBoard() {
+        var L = LEVELS[levelIdx];
+        rows = L.grid.length; cols = L.grid[0].length;
+        gridData = []; visited = {}; path = []; size = 1; cleared = false;
+        moveCount = 0; locked = false; whiteSpawned = false; poyonStunned = false;
+        ballEl.style.visibility = "";
+        ballEl.classList.remove("mozo");
+        var oldWf = $("whiteFuwa"); if (oldWf) oldWf.remove();
+        document.querySelectorAll(".dpad button").forEach(function (b) { b.disabled = false; });
+        boardEl.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+        boardEl.innerHTML = "";
+        for (var r = 0; r < rows; r++) {
+          gridData.push([]);
+          for (var c = 0; c < cols; c++) {
+            var ch = L.grid[r][c];
+            var cell = document.createElement("div");
+            cell.className = "cell";
+            cell.dataset.r = r; cell.dataset.c = c;
+            if (ch === "#") { cell.classList.add("rock"); gridData[r].push("#"); }
+            else if (ch === "G") {
+              cell.classList.add("goal"); gridData[r].push("G"); goalPos = { r: r, c: c };
+              cell.innerHTML = '<span class="goal-num"><span class="g-lab">ゴール</span><span class="g-val">' + L.target + "</span></span>";
+            } else if (ch === "S") {
+              cell.classList.add("start"); gridData[r].push("S"); startPos = { r: r, c: c };
+            } else { cell.classList.add("snow"); gridData[r].push("."); }
+            boardEl.appendChild(cell);
+          }
+        }
+        pos = { r: startPos.r, c: startPos.c };
+        lastDir = "up";
+        $("goalSize").textContent = L.target;
+        $("signText").textContent = L.sign;
+        updateBall(true);
+        updateHud();
+      }
+
+      function cellCenter(r, c) {
+        var pad = 8, gap = 3;
+        var boardW = boardEl.clientWidth;
+        cellPx = (boardW - pad * 2 - gap * (cols - 1)) / cols;
+        return { x: pad + c * (cellPx + gap) + cellPx / 2, y: pad + r * (cellPx + gap) + cellPx / 2 };
+      }
+
+      function updateBall(instant) {
+        var ctr = cellCenter(pos.r, pos.c);
+        if (instant) ballGroup.style.transition = "none"; else ballGroup.style.transition = "";
+        ballGroup.style.transform = "translate(" + ctr.x + "px," + ctr.y + "px)";
+        if (instant) { void ballGroup.offsetWidth; ballGroup.style.transition = ""; }
+        var d = Math.max(24, Math.min(cellPx * 1.28, cellPx * (0.52 + size * 0.045)));
+        ballEl.style.width = d + "px"; ballEl.style.height = d + "px";
+        $("ballBadge").textContent = size;
+        // ぽよんは進む向きの反対側で押す
+        var ps = Math.round(cellPx * 0.92);
+        poyonEl.innerHTML = poyonSVG(ps, { arms: true, stunned: poyonStunned });
+        var off = d / 2 + ps * 0.34;
+        var px = 0, py = 0;
+        if (lastDir === "right") px = -off; else if (lastDir === "left") px = off;
+        else if (lastDir === "up") py = off; else py = -off * 0.55;
+        poyonEl.style.left = px - ps / 2 + "px";
+        poyonEl.style.top = py - ps / 2 + 10 + "px";
+        positionPoyonBubble();
+      }
+
+      function positionPoyonBubble() {
+        var ctr = cellCenter(pos.r, pos.c);
+        var stageW = stageEl.clientWidth;
+        var bw = 190;
+        var left = Math.max(6, Math.min(stageW - bw - 6, ctr.x - bw / 2));
+        poyonBubble.style.left = left + "px";
+        poyonBubble.style.top = Math.max(0, ctr.y - cellPx - 74) + "px";
+        poyonBubble.style.setProperty("--tail-x", Math.max(18, Math.min(bw - 18, ctr.x - left)) + "px");
+      }
+
+      function updateHud() { $("nowSize").textContent = size; }
+
+      function cellEl(r, c) { return boardEl.children[r * cols + c]; }
+
+      /* ================= movement ================= */
+      var DIRS = { up: { dr: -1, dc: 0 }, down: { dr: 1, dc: 0 }, left: { dr: 0, dc: -1 }, right: { dr: 0, dc: 1 } };
+
+      function canFinish() { return size === LEVELS[levelIdx].target; }
+
+      function anyMoveLeft() {
+        for (var name in DIRS) {
+          var d = DIRS[name], nr = pos.r + d.dr, nc = pos.c + d.dc;
+          if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+          var ch = gridData[nr][nc];
+          if (ch === "." && !visited[key(nr, nc)]) return true;
+          if (ch === "G" && canFinish()) return true;
+        }
+        return false;
+      }
+
+      function tryMove(name) {
+        if (cleared || locked) return;
+        ac();
+        var d = DIRS[name]; if (!d) return;
+        var nr = pos.r + d.dr, nc = pos.c + d.dc;
+        if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) { bump(); return; }
+        var ch = gridData[nr][nc];
+        if (ch === "#") { bump(); return; }
+        // きた道を ひきかえす: 直前に通ったマスへもどると、その一手が取り消される
+        var prevCell = path.length >= 2 ? path[path.length - 2] : (path.length === 1 ? startPos : null);
+        if (prevCell && nr === prevCell.r && nc === prevCell.c) {
+          var leaving = path.pop();
+          delete visited[key(leaving.r, leaving.c)];
+          cellEl(leaving.r, leaving.c).classList.remove("trail");
+          cellEl(leaving.r, leaving.c).classList.add("snow");
+          pos = { r: nr, c: nc };
+          size = 1 + path.length;
+          lastDir = name;
+          tone(220, 0.09, "triangle", 0.1);
+          updateBall(false); updateHud();
+          countMove();
+          return;
+        }
+        if (ch === "G") {
+          if (canFinish()) { doClear(nr, nc); }
+          else {
+            sndWrong();
+            shakeBall();
+            if (size < LEVELS[levelIdx].target) sayPoyon("まだ ちいさい… もっと ゆきを ふもう");
+            else sayPoyon("おおきすぎて はいらない…");
+          }
+          return;
+        }
+        if (ch === "." && !visited[key(nr, nc)]) {
+          visited[key(nr, nc)] = true;
+          path.push({ r: nr, c: nc });
+          pos = { r: nr, c: nc };
+          size = 1 + path.length;
+          lastDir = name;
+          cellEl(nr, nc).classList.remove("snow");
+          cellEl(nr, nc).classList.add("trail");
+          sndMove(size);
+          updateBall(false); updateHud();
+          countMove();
+          if (!anyMoveLeft()) {
+            setTimeout(function () { if (!cleared && !locked) sayPoyon("つんだ… きた道を ひきかえそう", 3200); }, 250);
+          }
+          return;
+        }
+        bump(); // 通ったマスには（ひきかえし以外）入れない
+      }
+
+      function bump() { sndBump(); shakeBall(); }
+      function shakeBall() { ballEl.classList.remove("shake"); void ballEl.offsetWidth; ballEl.classList.add("shake"); }
+
+      /* ウロウロしすぎると、ゆきだま そのものが ホワイトふわもんに かわる */
+      function countMove() {
+        moveCount++;
+        if (!whiteSpawned && moveCount > Math.ceil(LEVELS[levelIdx].target * 2)) {
+          // 発動が決まった時点で操作をロックし、まず「貯め」（もぞもぞ）に入る
+          whiteSpawned = true;
+          locked = true;
+          document.querySelectorAll(".dpad button").forEach(function (b) { b.disabled = true; });
+          setTimeout(startWhiteCharge, 380);
+        }
+      }
+
+      /* 貯め: ゆきだまが その場で もぞもぞと 小刻みに ゆれはじめる（約1.1秒） */
+      function startWhiteCharge() {
+        if (!whiteSpawned || cleared) return; // リスタート済みなら発動しない
+        ballEl.classList.add("mozo");
+        // 中で なにか うごいているような、くぐもった小さな音
+        [0, 260, 520, 780].forEach(function (delay, i) {
+          setTimeout(function () { tone(150 + i * 30, 0.09, "sine", 0.07); }, delay);
+        });
+        setTimeout(spawnWhiteFuwa, 1100);
+      }
+
+      /* ぽんっ と ゆきだまが ホワイトふわもんに かわる */
+      function spawnWhiteFuwa() {
+        if (!whiteSpawned || cleared) return;
+        if (moveCount <= Math.ceil(LEVELS[levelIdx].target * 2)) return; // リスタート済みなら発動しない
+        ballEl.classList.remove("mozo");
+        var ctr = cellCenter(pos.r, pos.c);
+        var el = document.createElement("div");
+        el.className = "white-fuwa";
+        el.id = "whiteFuwa";
+        el.style.left = ctr.x + "px";
+        el.style.top = ctr.y + "px";
+        el.innerHTML = '<div class="bubble wf-bubble show">作ってくれて<br />ありがとぅー</div>' + whiteFuwaSVG(66);
+        stageEl.appendChild(el);
+        // ゆきだまは ホワイトふわもんに かわったので、消える（ぽよんは残る）
+        ballEl.style.visibility = "hidden";
+        // ぽよんは ぽかーんとして「えぇ〜💧」と言う（この場面だけ）
+        poyonStunned = true;
+        updateBall(false);
+        sayPoyon("えぇ〜💧", 3400);
+        sndPop(); // ぽんっ
+        [392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.25, "sine", 0.1, 0.05 + i * 0.09); });
+        document.querySelectorAll(".dpad button").forEach(function (b) { b.disabled = true; });
+        setTimeout(function () { el.remove(); }, 3600);
+      }
+
+      function restartLevel() {
+        buildBoard();
+        renderStrip(false);
+        sayPoyon(LEVELS[levelIdx].poyonStart);
+        sayFuwa(LEVELS[levelIdx].fuwa);
+      }
+
+      function doClear(gr, gc) {
+        cleared = true;
+        pos = { r: gr, c: gc };
+        lastDir = lastDir;
+        updateBall(false);
+        clearedCount = Math.max(clearedCount, levelIdx + 1);
+        var isFinal = levelIdx === LEVELS.length - 1;
+        if (isFinal) sndFinal(); else sndClear();
+        sayPoyon(isFinal ? "やった〜！" : "できた〜！");
+        sayFuwa(isFinal ? "かんせい…！ いい ゆきだるま…" : "できた… すごい…", 4000);
+        renderStrip(true);
+        setTimeout(function () {
+          if (isFinal) { showCelebration(); return; }
+          $("clearText").textContent = LEVELS[levelIdx].partDone;
+          $("nextBtn").textContent = "つぎの もんだいへ ▶";
+          $("clearOverlay").classList.add("show");
+        }, 900);
+      }
+
+      function startLevel(idx) {
+        levelIdx = idx;
+        $("titleScreen").style.display = "none";
+        $("celebration").style.display = "none";
+        $("gameScreen").style.display = "block";
+        $("clearOverlay").classList.remove("show");
+        buildBoard();
+        renderStrip(false);
+        sayPoyon(LEVELS[levelIdx].poyonStart);
+        sayFuwa(LEVELS[levelIdx].fuwa);
+      }
+
+      function showCelebration() {
+        $("gameScreen").style.display = "none";
+        var cel = $("celebration");
+        cel.style.display = "block";
+        $("celebSnowman").innerHTML = snowmanSVG(5, 210);
+        $("celebPoyon").innerHTML = poyonSVG(92, { happy: true });
+        $("celebFuwa").innerHTML = fuwaSVG(84);
+        // 少し間をおいて、ゆきだるま本人が一言だけ
+        var smBubble = $("snowmanBubble");
+        smBubble.textContent = "さむい";
+        smBubble.classList.remove("show");
+        snowmanSpoke = false; snowmanTapped = false;
+        setTimeout(function () { smBubble.classList.add("show"); snowmanSpoke = true; }, 2800);
+        // ゆきを降らせる
+        for (var i = 0; i < 26; i++) {
+          var f = document.createElement("span");
+          f.className = "flake";
+          f.textContent = "❄";
+          f.style.left = Math.random() * 96 + "%";
+          f.style.fontSize = 10 + Math.random() * 14 + "px";
+          f.style.animationDuration = 2.6 + Math.random() * 3 + "s";
+          f.style.animationDelay = Math.random() * 2.5 + "s";
+          cel.appendChild(f);
+          (function (el) { setTimeout(function () { el.remove(); }, 9000); })(f);
+        }
+      }
+
+      /* ================= input ================= */
+      var snowmanSpoke = false, snowmanTapped = false;
+      function pokeSnowman() {
+        if (!snowmanSpoke || snowmanTapped) return;
+        snowmanTapped = true;
+        $("snowmanBubble").textContent = "…うそ。うれしい";
+      }
+      $("celebSnowman").addEventListener("click", pokeSnowman);
+      $("snowmanBubble").addEventListener("click", pokeSnowman);
+      $("celebSnowman").parentElement.addEventListener("click", pokeSnowman);
+      document.querySelectorAll(".dpad button").forEach(function (b) {
+        b.addEventListener("click", function () { tryMove(b.dataset.dir); });
+      });
+      boardEl.addEventListener("click", function (e) {
+        var cell = e.target.closest(".cell");
+        if (!cell) return;
+        var r = +cell.dataset.r, c = +cell.dataset.c;
+        var dr = r - pos.r, dc = c - pos.c;
+        if (Math.abs(dr) + Math.abs(dc) !== 1) return;
+        tryMove(dr === -1 ? "up" : dr === 1 ? "down" : dc === -1 ? "left" : "right");
+      });
+      var touchStart = null;
+      boardEl.addEventListener("touchstart", function (e) {
+        var t = e.changedTouches[0]; touchStart = { x: t.clientX, y: t.clientY };
+      }, { passive: true });
+      boardEl.addEventListener("touchend", function (e) {
+        if (!touchStart) return;
+        var t = e.changedTouches[0];
+        var dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+        touchStart = null;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+        tryMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+      }, { passive: true });
+      document.addEventListener("keydown", function (e) {
+        if ($("gameScreen").style.display !== "block") return;
+        var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+        if (map[e.key]) { e.preventDefault(); tryMove(map[e.key]); }
+        else if (e.key === "r") { restartLevel(); }
+      });
+      $("restartBtn").addEventListener("click", function () { ac(); restartLevel(); });
+      $("nextBtn").addEventListener("click", function () {
+        ac(); tone(660, 0.12, "triangle", 0.14);
+        $("clearOverlay").classList.remove("show");
+        startLevel(levelIdx + 1);
+      });
+      $("quitBtn").addEventListener("click", function () {
+        $("gameScreen").style.display = "none";
+        $("celebration").style.display = "none";
+        $("titleScreen").style.display = "block";
+      });
+      $("soundBtn").addEventListener("click", function () {
+        soundOn = !soundOn;
+        $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+        if (soundOn) { ac(); tone(660, 0.12, "triangle", 0.14); }
+      });
+      $("startBtn").addEventListener("click", function () { ac(); clearedCount = 0; startLevel(0); });
+      $("againBtn").addEventListener("click", function () {
+        $("celebration").style.display = "none";
+        $("titleScreen").style.display = "block";
+      });
+      window.addEventListener("resize", function () { if ($("gameScreen").style.display === "block") updateBall(true); });
+
+      /* ================= title / debug ================= */
+      $("titleArt").innerHTML = poyonSVG(96) + snowmanSVG(5, 130) + fuwaSVG(76);
+      $("fuwaArt").innerHTML = fuwaSVG(72);
+      var titleTaps = 0;
+      $("gameTitle").addEventListener("click", function () {
+        titleTaps++;
+        if (titleTaps >= 5) {
+          titleTaps = 0;
+          var row = $("debugRow");
+          row.innerHTML = "";
+          LEVELS.forEach(function (_, i) {
+            var b = document.createElement("button");
+            b.textContent = "だい" + (i + 1) + "もん";
+            b.addEventListener("click", function () { clearedCount = i; startLevel(i); });
+            row.appendChild(b);
+          });
+          $("debugSelect").style.display = "block";
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ぽよんころがりレース</title>
+    <style>
+      button, [role="button"] { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root {
+        --page-bg: #fdf3e3;
+        --ink: #4a3b32;
+        --panel: #fffdf7;
+        --panel-line: #e8cfa8;
+        --accent: #f2762e;
+        --accent-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-bg: #221c26;
+          --ink: #f3e7d7;
+          --panel: #322a38;
+          --panel-line: #5a4a63;
+          --accent: #ff8b4d;
+          --accent-ink: #2a1a10;
+        }
+      }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--page-bg);
+        color: var(--ink);
+        font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+        overflow: hidden;
+      }
+      #wrap {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      canvas { display: block; width: 100%; height: 100%; }
+
+      /* ---------- HUD ---------- */
+      #hud {
+        position: absolute;
+        top: calc(10px + env(safe-area-inset-top));
+        left: 12px;
+        display: none;
+        gap: 8px;
+        flex-wrap: wrap;
+        pointer-events: none;
+      }
+      #hud .chip {
+        background: rgba(255, 253, 247, 0.92);
+        color: #4a3b32;
+        border: 2px solid #e8cfa8;
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      #topBtns {
+        position: absolute;
+        top: calc(10px + env(safe-area-inset-top));
+        right: 12px;
+        display: flex;
+        gap: 8px;
+      }
+      #topBtns button {
+        min-width: 44px;
+        min-height: 44px;
+        border-radius: 999px;
+        border: 2px solid var(--panel-line);
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 17px;
+        font-family: inherit;
+        cursor: pointer;
+        padding: 4px 10px;
+      }
+      #btnQuit { font-size: 13px; font-weight: 700; display: none; }
+
+      /* ---------- progress ---------- */
+      #prog {
+        position: absolute;
+        left: 16px; right: 16px;
+        bottom: calc(14px + env(safe-area-inset-bottom));
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255, 253, 247, 0.75);
+        border: 2px solid rgba(232, 207, 168, 0.9);
+        display: none;
+      }
+      #prog .dot {
+        position: absolute;
+        top: 50%;
+        width: 16px; height: 16px;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        border: 2px solid #fffdf7;
+      }
+      #prog .flag {
+        position: absolute;
+        right: -4px; top: -16px;
+        font-size: 15px;
+      }
+
+      /* ---------- 本気ボタン ---------- */
+      #btnHonki {
+        position: absolute;
+        right: 14px;
+        bottom: calc(40px + env(safe-area-inset-bottom));
+        display: none;
+        border: 3px solid #c2521d;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 800;
+        padding: 10px 18px;
+        min-height: 48px;
+        cursor: pointer;
+        box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+      }
+      #btnHonki:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+      #btnHonki:disabled {
+        background: #b3a28a;
+        border-color: #97876e;
+        color: #fff8ee;
+        opacity: 0.8;
+        cursor: default;
+        box-shadow: none;
+      }
+
+      /* ---------- overlays ---------- */
+      .screen {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 3px solid var(--panel-line);
+        border-radius: 24px;
+        padding: 26px 28px;
+        max-width: 430px;
+        width: 100%;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(90, 60, 20, 0.18);
+      }
+      .panel h1 {
+        margin: 0 0 6px;
+        font-size: clamp(26px, 6.5vw, 38px);
+        line-height: 1.25;
+        letter-spacing: 0.02em;
+      }
+      .panel h2 {
+        margin: 0 0 10px;
+        font-size: clamp(24px, 6vw, 32px);
+      }
+      .panel p { margin: 6px 0 14px; font-size: 15px; line-height: 1.7; }
+      .bigbtn {
+        display: inline-block;
+        border: none;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-family: inherit;
+        font-size: 19px;
+        font-weight: 800;
+        padding: 13px 34px;
+        min-height: 52px;
+        cursor: pointer;
+        box-shadow: 0 4px 0 rgba(0,0,0,0.18);
+      }
+      .bigbtn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.18); }
+      .subbtn {
+        display: inline-block;
+        margin-top: 12px;
+        border: 2px solid var(--panel-line);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      #resultScr { display: none; }
+      #standings { margin: 10px 0 4px; text-align: left; }
+      #standings .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      #standings .row + .row { margin-top: 4px; }
+      #standings .row.me { background: rgba(242, 118, 46, 0.16); outline: 2px solid var(--accent); }
+      #standings .row .sub { font-weight: 400; font-size: 13px; opacity: 0.75; }
+      #finalTime { font-size: 14px; opacity: 0.85; }
+      .btnrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="game"></canvas>
+
+      <div id="hud">
+        <span class="chip" id="hudDist">0m / 600m</span>
+        <span class="chip" id="hudRank">いま 4い</span>
+      </div>
+
+      <div id="topBtns">
+        <button id="btnQuit" type="button">⏹ やめる</button>
+        <button id="btnSound" type="button" aria-label="おとの オン・オフ">🔊</button>
+      </div>
+
+      <div id="prog"><span class="flag">🏁</span></div>
+
+      <button id="btnHonki" type="button">ぽよんの本気をだす</button>
+
+      <div class="screen" id="titleScr">
+        <div class="panel">
+          <h1>ぽよん<br />ころがりレース</h1>
+          <p>ふわもんたちと ころがって、<br />600mさきの ゴールを めざすレース。</p>
+          <button class="bigbtn" id="btnStart" type="button">▶ スタート</button>
+        </div>
+      </div>
+
+      <div class="screen" id="resultScr">
+        <div class="panel">
+          <h2 id="resultTitle">ゴール！</h2>
+          <div id="standings"></div>
+          <p id="finalTime"></p>
+          <div class="btnrow">
+            <button class="bigbtn" id="btnRetry" type="button">もういちど</button>
+            <button class="subbtn" id="btnToTitle" type="button" style="margin-top:0">タイトルへ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      // ================= 設定 =================
+      var COURSE = 600;          // ゴールまでの距離(m)
+      var FZ0 = 250, FZ1 = 300;  // 浮遊区間(m) ※道が途切れている場所
+      var FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif';
+
+      var cv = document.getElementById("game");
+      var ctx = cv.getContext("2d");
+      var wrap = document.getElementById("wrap");
+      var hudEl = document.getElementById("hud");
+      var hudDist = document.getElementById("hudDist");
+      var hudRank = document.getElementById("hudRank");
+      var progEl = document.getElementById("prog");
+      var btnQuit = document.getElementById("btnQuit");
+      var btnSound = document.getElementById("btnSound");
+      var btnHonki = document.getElementById("btnHonki");
+      var titleScr = document.getElementById("titleScr");
+      var resultScr = document.getElementById("resultScr");
+
+      var W = 0, H = 0, PPM = 26;
+      function resize() {
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        W = wrap.clientWidth; H = wrap.clientHeight;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        PPM = Math.max(17, Math.min(34, W / 26));
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function baseY() { return H * 0.74; }
+      function radiusOf(r) { return Math.max(21, Math.min(30, PPM * (r.kind === "poyon" ? 1.0 : 0.92))); }
+
+      // ================= 地形 =================
+      function terrainRaw(x) {
+        return 14 * Math.sin(x * 0.045) + 8 * Math.sin(x * 0.11 + 2.0) + 4 * Math.sin(x * 0.23 + 0.7);
+      }
+      function terrain(x) {
+        var v = terrainRaw(x);
+        if (x > FZ0 - 9 && x < FZ0) { var s = (x - (FZ0 - 9)) / 9; v = v * (1 - s) + terrainRaw(FZ0) * s; }
+        if (x > FZ1 && x < FZ1 + 9) { var s2 = 1 - (x - FZ1) / 9; v = v * (1 - s2) + terrainRaw(FZ1) * s2; }
+        return v;
+      }
+      function groundY(x) { return baseY() + terrain(x); }
+      function inFloatZone(x) { return x >= FZ0 && x < FZ1; }
+
+      // ================= セリフ =================
+      // ※話者ごとに固定。吹き出しは必ず本人の頭上に出す。
+      var LINES = {
+        poyonStart: "ころがろー！",
+        poyonIdle: ["ころころ〜", "いいかんじー", "まけないぞー", "かぜ きもちいい〜", "ころがるの たのしい"],
+        poyonFloatIn: "うわー！",
+        poyonFloatRemember: "あ、そういえば飛べたんだった",
+        poyonFloatIdle: "ふわふわ〜 きもちいい…",
+        poyonLand: "もどったー！ ころがろー",
+        poyonWin: "やったー！ 1い！",
+        poyonLose: "ドンマイ！ たのしかったー",
+        fuwaStart: ["ねむいけど…がんばる…", "まけない…たぶん…", "ころがるの じょうず…なはず…"],
+        fuwaIdle: ["ねむい…", "Zzz…あ、ころがらなきゃ", "ねむいけど ころがる…", "もうちょっと ねたい…"],
+        fuwaFloatIn: ["あれ…？ ゆめ…？", "ふわぁ…ねむさ ばいぞう…", "ういてる…まあ いっか…"],
+        fuwaLand: ["おきた…ころがろ…", "もどった…ねむ…", "じめん…かたい…"],
+        fuwaGoal: ["ゴール…ねていい…？", "ついた…おやすみ…", "がんばった…ねむい…"]
+      };
+      function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+      // ================= レーサー =================
+      var racers = [], player = null;
+      function makeRacers() {
+        racers = [
+          { name: "ふわもん（みんと）", kind: "fuwa", body: "#b8ecd4", line: "#5cb892", x: 3.0, lane: -20, phase: 1.3, basePace: 10.6 },
+          { name: "ぽよん", kind: "poyon", body: "#fff1f4", line: "#f09bb4", x: 5.0, lane: 8, phase: 0.0, basePace: 0 },
+          { name: "ふわもん（そら）", kind: "fuwa", body: "#c3e4ff", line: "#7aa8dd", x: 4.0, lane: -6, phase: 3.1, basePace: 10.0 },
+          { name: "ふわもん（ばたー）", kind: "fuwa", body: "#ffe9a8", line: "#dfae4e", x: 6.5, lane: 22, phase: 5.2, basePace: 9.5 }
+        ];
+        for (var i = 0; i < racers.length; i++) {
+          var r = racers[i];
+          r.v = 0; r.angle = 0; r.cy = 0; r.bubble = null;
+          r.nextLine = 4 + Math.random() * 6;
+          r.float = false; r.saidFloat = false; r.saidFloatIdle = false; r.floatLineAt = 0;
+          r.finished = false; r.finishTime = 0; r.bounce = 0;
+          r.cy = groundY(r.x) - radiusOf(r) + r.lane;
+        }
+        player = racers[1];
+      }
+
+      function say(r, text, dur) {
+        r.bubble = { text: text, until: timeNow + (dur || 2.6) };
+      }
+
+      // ================= 状態 =================
+      var state = "title"; // title | countdown | race | goal
+      var timeNow = 0, raceTime = 0, countT = 0, goalTimer = -1;
+      // 本気ボタン：honkiPhase 0=通常 3=貯め中 1=ダッシュ中 2=力尽きて倒れている（何度でも使える）
+      var honkiPhase = 0, honkiDashEndX = 0, honkiTimer = 0, honkiChargeStage = 0;
+      var CHARGE_DUR = 1.7; // 貯めの長さ(秒)
+      var camX = 0, holding = false;
+      var startedFromDebug = false;
+
+      function resetRace(startX) {
+        makeRacers();
+        raceTime = 0; goalTimer = -1; holding = false;
+        honkiPhase = 0; honkiTimer = 0; honkiChargeStage = 0;
+        if (typeof startX === "number") {
+          player.x = startX;
+          racers[0].x = startX - 5;
+          racers[2].x = startX - 2;
+          racers[3].x = startX + 3;
+          for (var i = 0; i < racers.length; i++) {
+            racers[i].cy = groundY(racers[i].x) - radiusOf(racers[i]) + racers[i].lane;
+          }
+        }
+        camX = player.x - (W * 0.30) / PPM;
+        buildProgDots();
+      }
+
+      function startRace(debug) {
+        startedFromDebug = !!debug;
+        resetRace(debug ? 238 : undefined);
+        titleScr.style.display = "none";
+        resultScr.style.display = "none";
+        hudEl.style.display = "flex";
+        progEl.style.display = "block";
+        btnQuit.style.display = "block";
+        btnHonki.style.display = "block";
+        state = "countdown"; countT = 0;
+        say(player, "よーい…", 0.9);
+      }
+
+      function toTitle() {
+        state = "title";
+        resetRace();
+        titleScr.style.display = "flex";
+        resultScr.style.display = "none";
+        hudEl.style.display = "none";
+        progEl.style.display = "none";
+        btnQuit.style.display = "none";
+        btnHonki.style.display = "none";
+      }
+
+      // ================= おと =================
+      var AC = null, soundOn = true;
+      function ensureAudio() {
+        if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+        if (AC && AC.state === "suspended") AC.resume();
+      }
+      function tone(freq, delay, dur, type, vol) {
+        if (!AC || !soundOn) return;
+        var t = AC.currentTime + (delay || 0);
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol || 0.10, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(AC.destination);
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+      function sndPop() { tone(300, 0, 0.12, "triangle", 0.12); tone(520, 0.03, 0.10, "sine", 0.08); }
+      function sndChime() { tone(659, 0, 0.35, "sine", 0.07); tone(880, 0.12, 0.35, "sine", 0.07); tone(1046, 0.24, 0.45, "sine", 0.06); }
+      function sndGoal() { tone(523, 0, 0.16, "triangle", 0.11); tone(659, 0.14, 0.16, "triangle", 0.11); tone(784, 0.28, 0.16, "triangle", 0.11); tone(1046, 0.42, 0.34, "triangle", 0.12); }
+      function sndDash() { tone(240, 0, 0.28, "sawtooth", 0.045); tone(720, 0.05, 0.3, "triangle", 0.09); tone(1200, 0.1, 0.22, "sine", 0.06); }
+
+      // ================= 入力 =================
+      function pressOn(e) {
+        ensureAudio();
+        if (state === "race" || state === "countdown") holding = true;
+      }
+      function pressOff() { holding = false; }
+      wrap.addEventListener("pointerdown", function (e) {
+        if (e.target.closest("button") || e.target.closest(".screen")) return;
+        pressOn(e);
+      });
+      window.addEventListener("pointerup", pressOff);
+      window.addEventListener("pointercancel", pressOff);
+      window.addEventListener("keydown", function (e) {
+        if (e.code === "Space" || e.code === "ArrowRight") { ensureAudio(); holding = true; e.preventDefault(); }
+      });
+      window.addEventListener("keyup", function (e) {
+        if (e.code === "Space" || e.code === "ArrowRight") holding = false;
+      });
+
+      document.getElementById("btnStart").addEventListener("click", function () { ensureAudio(); startRace(false); });
+      // 隠しデバッグ：タイトル見出しを5回タップで中盤から開始（画面には何も出さない）
+      var titleTapCount = 0, titleTapTimer = null;
+      titleScr.querySelector("h1").addEventListener("click", function () {
+        titleTapCount++;
+        if (titleTapTimer) clearTimeout(titleTapTimer);
+        titleTapTimer = setTimeout(function () { titleTapCount = 0; }, 1600);
+        if (titleTapCount >= 5) { titleTapCount = 0; ensureAudio(); startRace(true); }
+      });
+      document.getElementById("btnRetry").addEventListener("click", function () { ensureAudio(); startRace(startedFromDebug); });
+      document.getElementById("btnToTitle").addEventListener("click", toTitle);
+      btnQuit.addEventListener("click", toTitle);
+      btnSound.addEventListener("click", function () {
+        soundOn = !soundOn;
+        btnSound.textContent = soundOn ? "🔊" : "🔇";
+        if (soundOn) ensureAudio();
+      });
+
+      // ================= 本気ボタン =================
+      // 崖（浮遊区間）の手前〜直後は使用不可。ダッシュで区間に突っ込まないため。
+      function nearCliff() { return player.x > FZ0 - 46 && player.x < FZ1 + 2; }
+      btnHonki.addEventListener("click", function () {
+        ensureAudio();
+        if (state !== "race" || honkiPhase !== 0 || player.finished) return;
+        if (nearCliff()) return;
+        // まず「貯め」：その場で力をためてから発射する
+        honkiPhase = 3;
+        honkiTimer = 0; honkiChargeStage = 0;
+        say(player, "ためて… ためて…", 1.0);
+        tone(160, 0, 0.22, "sine", 0.06);
+        updateHonkiBtn();
+      });
+      function updateHonkiBtn() {
+        if (honkiPhase === 3) { btnHonki.disabled = true; btnHonki.textContent = "ためてる…"; }
+        else if (honkiPhase === 1) { btnHonki.disabled = true; btnHonki.textContent = "ドーン！"; }
+        else if (honkiPhase === 2) { btnHonki.disabled = true; btnHonki.textContent = "ハァハァ…"; }
+        else if (state !== "race") { btnHonki.disabled = true; btnHonki.textContent = "ぽよんの本気をだす"; }
+        else if (nearCliff()) { btnHonki.disabled = true; btnHonki.textContent = "がけの ちかくは だめ"; }
+        else { btnHonki.disabled = false; btnHonki.textContent = "ぽよんの本気をだす"; }
+      }
+
+      // ================= 進行バー =================
+      var progDots = [];
+      function buildProgDots() {
+        progEl.querySelectorAll(".dot").forEach(function (d) { d.remove(); });
+        progDots = [];
+        var order = [racers[0], racers[2], racers[3], player];
+        for (var i = 0; i < order.length; i++) {
+          var d = document.createElement("span");
+          d.className = "dot";
+          d.style.background = order[i].kind === "poyon" ? "#f09bb4" : order[i].body;
+          if (order[i].kind === "poyon") { d.style.width = "19px"; d.style.height = "19px"; d.style.zIndex = "2"; }
+          progEl.appendChild(d);
+          progDots.push({ el: d, r: order[i] });
+        }
+      }
+      function updateProg() {
+        for (var i = 0; i < progDots.length; i++) {
+          var p = Math.max(0, Math.min(1, progDots[i].r.x / COURSE));
+          progDots[i].el.style.left = (p * 100) + "%";
+        }
+      }
+
+      // ================= 更新 =================
+      function rankOf(r) {
+        var rank = 1;
+        for (var i = 0; i < racers.length; i++) {
+          var o = racers[i];
+          if (o === r) continue;
+          if (o.finished && r.finished) { if (o.finishTime < r.finishTime) rank++; }
+          else if (o.finished && !r.finished) rank++;
+          else if (!o.finished && !r.finished) { if (o.x > r.x) rank++; }
+        }
+        return rank;
+      }
+
+      function updateRacer(r, dt) {
+        // 浮きはじめた直後の「思い出した」セリフ（ぽよんのみ・本人の吹き出し）
+        if (r.floatLineAt && timeNow >= r.floatLineAt) {
+          r.floatLineAt = 0;
+          say(r, LINES.poyonFloatRemember, 2.8);
+        }
+        var zone = inFloatZone(r.x);
+        if (zone && !r.float) {
+          r.float = true;
+          if (!r.saidFloat) {
+            r.saidFloat = true;
+            if (r.kind === "poyon") { say(r, LINES.poyonFloatIn, 1.3); r.floatLineAt = timeNow + 1.4; sndChime(); }
+            else say(r, pick(LINES.fuwaFloatIn), 3.0);
+          }
+        }
+        if (!zone && r.float) {
+          r.float = false; r.bounce = 1;
+          if (r.kind === "poyon") { say(r, LINES.poyonLand, 2.4); sndPop(); }
+          else if (Math.random() < 0.75) say(r, pick(LINES.fuwaLand), 2.4);
+        }
+
+        // 目標速度
+        var target;
+        if (r.finished) target = 0;
+        else if (r.kind === "poyon" && honkiPhase === 3) target = 0;  // 貯め中はその場で止まる
+        else if (r.kind === "poyon" && honkiPhase === 1) target = 62; // 本気ダッシュ
+        else if (r.kind === "poyon" && honkiPhase === 2) target = 0;  // 力尽きて倒れている
+        else if (r.float) {
+          target = (r.kind === "poyon") ? (holding ? 7.6 : 5.2) : r.basePace * 0.52;
+          if (r.kind === "poyon" && !r.saidFloatIdle && r.x > FZ0 + 22) {
+            r.saidFloatIdle = true; say(r, LINES.poyonFloatIdle, 2.8);
+          }
+        } else if (r.kind === "poyon") {
+          target = holding ? 13.5 : 6.5;
+        } else {
+          target = r.basePace + Math.sin(timeNow * 0.45 + r.phase) * 0.8;
+          var d = r.x - player.x;
+          if (d < -22) target += 1.7;
+          if (d > 22) target -= 1.7;
+        }
+        var k = target > r.v ? 1.5 : 2.4;
+        if (r.kind === "poyon" && honkiPhase === 1) k = 7; // 一瞬で画面外へ
+        r.v += (target - r.v) * Math.min(1, dt * k);
+        if (state === "race" && !r.finished) r.x += r.v * dt;
+        if (r.x < 0) r.x = 0;
+
+        if (!r.finished && r.x >= COURSE) {
+          r.finished = true; r.finishTime = raceTime; r.x = COURSE + 2;
+          if (r.kind === "poyon") onPlayerGoal();
+          else say(r, pick(LINES.fuwaGoal), 3.0);
+        }
+
+        // 貯め：だんだん音が高まって、たまりきったら発射
+        if (r.kind === "poyon" && honkiPhase === 3) {
+          honkiTimer += dt;
+          var st = Math.floor(honkiTimer / 0.42);
+          if (st > honkiChargeStage) {
+            honkiChargeStage = st;
+            tone(210 + st * 120, 0, 0.1, "square", 0.045);
+            if (st === 2) say(r, "もうちょい… もうちょい…！", 0.85);
+          }
+          if (honkiTimer >= CHARGE_DUR) {
+            honkiPhase = 1;
+            honkiDashEndX = Math.min(COURSE + 2, r.x + 38);
+            say(r, "ドーン！！", 1.2);
+            sndDash();
+            updateHonkiBtn();
+          }
+        }
+
+        // 本気ダッシュの終わり：力尽きて その場に倒れる
+        if (r.kind === "poyon" && honkiPhase === 1 && !r.finished && r.x >= honkiDashEndX) {
+          r.x = honkiDashEndX; r.v = 0;
+          honkiPhase = 2; honkiTimer = 0;
+          say(r, "ハァ…ハァ…", 6);
+          tone(170, 0, 0.35, "sine", 0.07);
+        }
+        // 倒れている間：カメラが近づいて しばらくしたら復活して通常にもどる
+        if (r.kind === "poyon" && honkiPhase === 2) {
+          var camT2 = r.x - (W * 0.30) / PPM;
+          if (Math.abs(camX - camT2) < 2.0) {
+            honkiTimer += dt;
+            if (honkiTimer >= 2.2) {
+              honkiPhase = 0;
+              say(r, "ふっかつ！ いくぞー", 2.2);
+              sndPop();
+            }
+          }
+        }
+
+        // 回転
+        if (r.float) {
+          var sway = Math.sin(timeNow * 1.4 + r.phase) * 0.22;
+          r.angle += (sway - r.angle) * Math.min(1, dt * 3);
+        } else if (state === "race") {
+          r.angle += (r.v * dt) / 0.85;
+        }
+
+        // 高さ
+        var R = radiusOf(r), ty;
+        if (r.float) ty = baseY() - 92 + Math.sin(timeNow * 1.25 + r.phase) * 12 + r.lane * 0.35;
+        else ty = groundY(r.x) - R + r.lane;
+        var rate = r.float ? 2.0 : 11;
+        r.cy += (ty - r.cy) * Math.min(1, dt * rate);
+        if (r.bounce > 0) r.bounce = Math.max(0, r.bounce - dt * 2.0);
+
+        // ふだんのひとこと
+        if (state === "race" && !r.finished && !r.bubble && timeNow > r.nextLine && !(r.kind === "poyon" && honkiPhase !== 0)) {
+          if (Math.random() < 0.65) say(r, pick(r.kind === "poyon" ? LINES.poyonIdle : LINES.fuwaIdle), 2.4);
+          r.nextLine = timeNow + 6 + Math.random() * 7;
+        }
+      }
+
+      function onPlayerGoal() {
+        honkiPhase = 0;
+        var rank = rankOf(player);
+        say(player, rank === 1 ? LINES.poyonWin : LINES.poyonLose, 3.4);
+        sndGoal();
+        goalTimer = 1.6;
+      }
+
+      function showResult() {
+        state = "goal";
+        var sorted = racers.slice().sort(function (a, b) {
+          if (a.finished && b.finished) return a.finishTime - b.finishTime;
+          if (a.finished) return -1;
+          if (b.finished) return 1;
+          return b.x - a.x;
+        });
+        var html = "";
+        for (var i = 0; i < sorted.length; i++) {
+          var r = sorted[i];
+          var sub = r.finished ? fmtTime(r.finishTime) : "あと " + Math.max(0, Math.round(COURSE - r.x)) + "m";
+          html += '<div class="row' + (r === player ? " me" : "") + '"><span>' + (i + 1) + "い　" + r.name + '</span><span class="sub">' + sub + "</span></div>";
+        }
+        document.getElementById("standings").innerHTML = html;
+        document.getElementById("resultTitle").textContent = rankOf(player) === 1 ? "ゴール！ 1い！" : "ゴール！";
+        document.getElementById("finalTime").textContent = "ぽよんのタイム：" + fmtTime(player.finishTime);
+        resultScr.style.display = "flex";
+        btnQuit.style.display = "none";
+        btnHonki.style.display = "none";
+      }
+      function fmtTime(s) {
+        var m = Math.floor(s / 60), ss = Math.floor(s % 60);
+        return m + ":" + (ss < 10 ? "0" : "") + ss;
+      }
+
+      // ================= 描画 =================
+      function screenX(x) { return (x - camX) * PPM; }
+
+      function drawSky() {
+        var g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, "#8fd4ff"); g.addColorStop(0.55, "#cdeffb"); g.addColorStop(1, "#fdf3d8");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // たいよう
+        ctx.fillStyle = "rgba(255,236,160,0.95)";
+        ctx.beginPath(); ctx.arc(W - 74, 62, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,236,160,0.35)";
+        ctx.beginPath(); ctx.arc(W - 74, 62, 44, 0, Math.PI * 2); ctx.fill();
+        // くも（パララックス）
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        for (var i = 0; i < 9; i++) {
+          var span = W + 340;
+          var cx = ((i * 211 - camX * PPM * 0.25) % span + span) % span - 170;
+          var cy = 34 + (i * 53) % 105;
+          cloud(cx, cy, 20 + (i % 3) * 7);
+        }
+        // とおくの丘
+        ctx.fillStyle = "rgba(159,220,176,0.55)";
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (var sx = 0; sx <= W; sx += 16) {
+          var wx = camX * 0.5 + sx / PPM;
+          ctx.lineTo(sx, baseY() - 46 + terrainRaw(wx) * 0.7);
+        }
+        ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+      }
+      function cloud(cx, cy, s) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, s, 0, Math.PI * 2);
+        ctx.arc(cx + s * 0.9, cy + 3, s * 0.72, 0, Math.PI * 2);
+        ctx.arc(cx - s * 0.9, cy + 4, s * 0.66, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawGround() {
+        var x0 = camX - 3, x1 = camX + W / PPM + 3;
+        // 地面（区間ごとに描く。浮遊区間は地面なし）
+        var segs = [[x0, Math.min(x1, FZ0)], [Math.max(x0, FZ1), x1]];
+        for (var s = 0; s < segs.length; s++) {
+          var a = segs[s][0], b = segs[s][1];
+          if (b - a <= 0) continue;
+          ctx.beginPath();
+          ctx.moveTo(screenX(a), H);
+          for (var x = a; x <= b; x += 0.5) ctx.lineTo(screenX(x), groundY(x));
+          ctx.lineTo(screenX(b), H); ctx.closePath();
+          var g = ctx.createLinearGradient(0, baseY() - 30, 0, H);
+          g.addColorStop(0, "#8fd07f"); g.addColorStop(0.18, "#a8c98a"); g.addColorStop(0.22, "#bb9068"); g.addColorStop(1, "#a1764f");
+          ctx.fillStyle = g; ctx.fill();
+          // 草のライン
+          ctx.beginPath();
+          for (var x2 = a; x2 <= b; x2 += 0.5) {
+            var px = screenX(x2), py = groundY(x2);
+            if (x2 === a) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = "#69b45e"; ctx.lineWidth = 5; ctx.stroke();
+        }
+        // 崖っぷち
+        drawCliff(FZ0, -1); drawCliff(FZ1, 1);
+        // 浮遊区間の下のくも
+        if (screenX(FZ1) > -40 && screenX(FZ0) < W + 40) {
+          ctx.fillStyle = "rgba(255,255,255,0.75)";
+          for (var i = 0; i < 6; i++) {
+            var wx = FZ0 + 4 + i * 8.5 + Math.sin(timeNow * 0.35 + i * 1.7) * 1.2;
+            cloud(screenX(wx), baseY() + 52 + (i % 3) * 30, 17 + (i % 2) * 6);
+          }
+        }
+        // お花
+        ctx.fillStyle = "#ff9fb6";
+        for (var f = 0; f < 40; f++) {
+          var fx = Math.floor(x0 / 7) * 7 + f * 7 + 2.3;
+          if (fx > x1) break;
+          if (inFloatZone(fx)) continue;
+          var fsx = screenX(fx); if (fsx < -10 || fsx > W + 10) continue;
+          ctx.beginPath(); ctx.arc(fsx, groundY(fx) - 3, 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      function drawCliff(edgeX, dir) {
+        var sx = screenX(edgeX);
+        if (sx < -30 || sx > W + 30) return;
+        var top = groundY(edgeX);
+        ctx.fillStyle = "#a1764f";
+        ctx.beginPath();
+        ctx.moveTo(sx, top);
+        ctx.lineTo(sx + dir * 7, top + 26);
+        ctx.lineTo(sx + dir * 3, H);
+        ctx.lineTo(sx - dir * 2, H);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(90,60,35,0.5)"; ctx.lineWidth = 2; ctx.stroke();
+        // ひび
+        ctx.beginPath();
+        ctx.moveTo(sx - dir * 2, top + 2);
+        ctx.lineTo(sx - dir * 7, top + 12);
+        ctx.lineTo(sx - dir * 4, top + 22);
+        ctx.strokeStyle = "rgba(90,60,35,0.45)"; ctx.stroke();
+      }
+
+      function drawSignAndGoal() {
+        // スタートの看板（ものが教える）
+        var sx = screenX(1.2);
+        if (sx > -90 && sx < W + 90) {
+          var gy = groundY(1.2);
+          ctx.fillStyle = "#9a6b45";
+          ctx.fillRect(sx - 3, gy - 46, 6, 46);
+          ctx.fillStyle = "#c98f5a";
+          roundRect(sx - 62, gy - 84, 124, 42, 8); ctx.fill();
+          ctx.strokeStyle = "#9a6b45"; ctx.lineWidth = 2.5; roundRect(sx - 62, gy - 84, 124, 42, 8); ctx.stroke();
+          ctx.fillStyle = "#fff7e8";
+          ctx.font = "700 13px " + FONT;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("ながおしで はやい！", sx, gy - 70);
+          ctx.fillText("はなすと ゆっくり", sx, gy - 52);
+        }
+        // スタートライン
+        var stx = screenX(8);
+        if (stx > -10 && stx < W + 10) {
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.fillRect(stx - 2, groundY(8) - 4, 4, 10);
+        }
+        // ゴール
+        var gx = screenX(COURSE);
+        if (gx > -70 && gx < W + 70) {
+          var gy2 = groundY(COURSE);
+          ctx.strokeStyle = "#6b4f35"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(gx, gy2); ctx.lineTo(gx, gy2 - 118); ctx.stroke();
+          for (var rI = 0; rI < 3; rI++) for (var cI = 0; cI < 4; cI++) {
+            ctx.fillStyle = (rI + cI) % 2 ? "#333" : "#fff";
+            ctx.fillRect(gx + 2 + cI * 11, gy2 - 118 + rI * 11, 11, 11);
+          }
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.fillRect(gx - 3, gy2 - 4, 6, 12);
+        }
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawRacer(r) {
+        var R = radiusOf(r);
+        var sx = screenX(r.x);
+        if (sx < -70 || sx > W + 70) return;
+        var sy = r.cy;
+        // かげ
+        if (!r.float) {
+          ctx.fillStyle = "rgba(70,50,20,0.20)";
+          ctx.beginPath();
+          ctx.ellipse(sx, groundY(r.x) + r.lane + 5, R * 0.85, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 浮遊中のきらきら
+        if (r.float) {
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          for (var i = 0; i < 3; i++) {
+            var a = timeNow * 1.8 + r.phase + i * 2.1;
+            var px = sx + Math.cos(a) * (R + 12), py = sy + Math.sin(a) * (R * 0.7 + 6);
+            var s = 3 + Math.sin(timeNow * 5 + i) * 1.2;
+            ctx.beginPath();
+            ctx.moveTo(px, py - s); ctx.lineTo(px + s * 0.4, py - s * 0.4); ctx.lineTo(px + s, py);
+            ctx.lineTo(px + s * 0.4, py + s * 0.4); ctx.lineTo(px, py + s); ctx.lineTo(px - s * 0.4, py + s * 0.4);
+            ctx.lineTo(px - s, py); ctx.lineTo(px - s * 0.4, py - s * 0.4);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+        // 貯め中：まわりに力が集まる線
+        var charging = (r.kind === "poyon" && honkiPhase === 3);
+        var chargeP = charging ? Math.min(1, honkiTimer / CHARGE_DUR) : 0;
+        if (charging) {
+          ctx.strokeStyle = "rgba(242,118,46," + (0.35 + chargeP * 0.5) + ")";
+          ctx.lineWidth = 2.5; ctx.lineCap = "round";
+          for (var ci = 0; ci < 6; ci++) {
+            var ca = ci * Math.PI / 3 + 0.4;
+            var cr0 = R + 6 + chargeP * 4, cr1 = cr0 + 5 + chargeP * 8;
+            ctx.beginPath();
+            ctx.moveTo(sx + Math.cos(ca) * cr0, sy + Math.sin(ca) * cr0);
+            ctx.lineTo(sx + Math.cos(ca) * cr1, sy + Math.sin(ca) * cr1);
+            ctx.stroke();
+          }
+        }
+        ctx.save();
+        ctx.translate(sx, sy);
+        // 貯め中は ぷるぷる震えながら だんだん つぶれていく
+        if (charging) ctx.translate((Math.random() - 0.5) * (2 + chargeP * 6), (Math.random() - 0.5) * (1.5 + chargeP * 3));
+        // 着地のつぶれ／力尽きて倒れているときは ぺたんこ
+        var sq = r.bounce > 0 ? Math.sin(r.bounce * Math.PI) * 0.22 : 0;
+        var down = (r.kind === "poyon" && honkiPhase === 2);
+        if (down) ctx.scale(1.16, 0.78);
+        else if (charging) ctx.scale(1 + chargeP * 0.26, 1 - chargeP * 0.30);
+        else ctx.scale(1 + sq, 1 - sq);
+        // ぽよんの足（うすめの黄色）：転がっている最中は体内に収納し、止まっているとき・浮いているときだけ出す。
+        // 体の回転には巻き込まず、常にかかと側（下）に出す。
+        if (r.kind === "poyon" && (r.float || state === "title" || state === "countdown" || Math.abs(r.v) < 2.5)) {
+          ctx.fillStyle = "#ffe9a3";
+          ctx.strokeStyle = "#dfc06a"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(-R * 0.38, R * 0.95, R * 0.30, R * 0.17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(R * 0.38, R * 0.95, R * 0.30, R * 0.17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.rotate(r.angle);
+        // からだ
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.fillStyle = r.body; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = r.line; ctx.stroke();
+        if (r.kind === "fuwa") {
+          // 風船の結び目
+          ctx.beginPath();
+          ctx.moveTo(-5, R - 1); ctx.lineTo(5, R - 1); ctx.lineTo(0, R + 8);
+          ctx.closePath(); ctx.fillStyle = r.line; ctx.fill();
+          // ねむい顔
+          ctx.strokeStyle = "#4a3b32"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-13, -3); ctx.quadraticCurveTo(-8, 1, -3, -3); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(3, -3); ctx.quadraticCurveTo(8, 1, 13, -3); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 7, 3.2, 0, Math.PI * 2); ctx.stroke();
+          // ほっぺ
+          ctx.fillStyle = "rgba(255,150,170,0.55)";
+          ctx.beginPath(); ctx.arc(-14, 5, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(14, 5, 4.5, 0, Math.PI * 2); ctx.fill();
+        } else if (down) {
+          // 力尽きたぽよんの顔：目を閉じて、口をあけてハァハァ
+          ctx.strokeStyle = "#4a3b32"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-13, -4); ctx.quadraticCurveTo(-9, -1, -5, -4); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(5, -4); ctx.quadraticCurveTo(9, -1, 13, -4); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(0, 6, 3.4, 4.6, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "rgba(255,130,160,0.6)";
+          ctx.beginPath(); ctx.arc(-16, 4, 5.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(16, 4, 5.2, 0, Math.PI * 2); ctx.fill();
+          // あせ
+          ctx.fillStyle = "#7ec8f7";
+          ctx.beginPath(); ctx.ellipse(R * 0.92, -R * 0.5, 3, 4.6, 0.5, 0, Math.PI * 2); ctx.fill();
+        } else if (charging) {
+          // 貯めているぽよんの顔：目をぎゅっと閉じて、全身で力んでいる
+          ctx.strokeStyle = "#4a3b32"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-6, -3); ctx.lineTo(-14, 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(6, -3); ctx.lineTo(14, 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.stroke();
+          ctx.fillStyle = "rgba(255,110,140,0.75)";
+          ctx.beginPath(); ctx.arc(-16, 4, 5.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(16, 4, 5.2, 0, Math.PI * 2); ctx.fill();
+          // あせ
+          ctx.fillStyle = "#7ec8f7";
+          ctx.beginPath(); ctx.ellipse(R * 0.9, -R * 0.45, 3, 4.6, 0.5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // ぽよんの顔
+          ctx.fillStyle = "#4a3b32";
+          ctx.beginPath(); ctx.ellipse(-9, -4, 3.1, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(9, -4, 3.1, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.beginPath(); ctx.arc(-10, -6, 1.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(8, -6, 1.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#4a3b32"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(0, 4, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          ctx.fillStyle = "rgba(255,130,160,0.6)";
+          ctx.beginPath(); ctx.arc(-16, 4, 5.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(16, 4, 5.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        // プレイヤーの目印
+        if (r.kind === "poyon" && state !== "title") {
+          var bob = Math.sin(timeNow * 4) * 3;
+          ctx.fillStyle = "#f2762e";
+          ctx.beginPath();
+          ctx.moveTo(sx - 7, sy - R - 22 + bob);
+          ctx.lineTo(sx + 7, sy - R - 22 + bob);
+          ctx.lineTo(sx, sy - R - 12 + bob);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+
+      function drawBubble(r) {
+        if (!r.bubble || timeNow > r.bubble.until) return;
+        var sx = screenX(r.x);
+        if (sx < -80 || sx > W + 80) return;
+        var remain = r.bubble.until - timeNow;
+        var alpha = remain < 0.4 ? remain / 0.4 : 1;
+        var fs = Math.max(13, Math.min(16, W / 30));
+        ctx.font = "700 " + fs + "px " + FONT;
+        var tw = ctx.measureText(r.bubble.text).width;
+        var bw = tw + 22, bh = fs + 18;
+        var bx = Math.max(6, Math.min(W - bw - 6, sx - bw / 2));
+        var by = r.cy - radiusOf(r) - bh - 16;
+        if (r.kind === "poyon") by -= 14;
+        if (by < 6) by = 6;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "rgba(255,253,247,0.97)";
+        ctx.strokeStyle = "#d9c39a"; ctx.lineWidth = 2;
+        roundRect(bx, by, bw, bh, 12); ctx.fill(); ctx.stroke();
+        // しっぽ
+        var tx = Math.max(bx + 12, Math.min(bx + bw - 12, sx));
+        ctx.beginPath();
+        ctx.moveTo(tx - 6, by + bh - 1); ctx.lineTo(tx + 6, by + bh - 1); ctx.lineTo(tx, by + bh + 9);
+        ctx.closePath(); ctx.fillStyle = "rgba(255,253,247,0.97)"; ctx.fill();
+        ctx.fillStyle = "#4a3b32";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(r.bubble.text, bx + bw / 2, by + bh / 2 + 1);
+        ctx.restore();
+      }
+
+      function drawCountdown() {
+        if (state !== "countdown") return;
+        ctx.save();
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "800 " + Math.round(Math.min(64, W / 8)) + "px " + FONT;
+        ctx.lineWidth = 10; ctx.strokeStyle = "rgba(255,253,247,0.9)";
+        var txt = countT < 0.85 ? "よーい" : "どん！";
+        ctx.strokeText(txt, W / 2, H * 0.32);
+        ctx.fillStyle = "#f2762e";
+        ctx.fillText(txt, W / 2, H * 0.32);
+        ctx.restore();
+      }
+
+      function render() {
+        drawSky();
+        drawGround();
+        drawSignAndGoal();
+        var sorted = racers.slice().sort(function (a, b) { return a.lane - b.lane; });
+        for (var i = 0; i < sorted.length; i++) drawRacer(sorted[i]);
+        for (var j = 0; j < racers.length; j++) drawBubble(racers[j]);
+        drawCountdown();
+      }
+
+      // ================= メインループ =================
+      var lastTs = 0;
+      function loop(ts) {
+        requestAnimationFrame(loop);
+        var dt = Math.min(0.033, (ts - lastTs) / 1000 || 0.016);
+        lastTs = ts;
+        timeNow += dt;
+
+        if (state === "countdown") {
+          countT += dt;
+          for (var i = 0; i < racers.length; i++) updateRacer(racers[i], dt);
+          if (countT >= 0.85 && countT - dt < 0.85) {
+            say(player, LINES.poyonStart, 2.2);
+            say(racers[0], LINES.fuwaStart[0], 2.4);
+            say(racers[2], LINES.fuwaStart[1], 2.4);
+            say(racers[3], LINES.fuwaStart[2], 2.4);
+            tone(880, 0, 0.15, "triangle", 0.1);
+          }
+          if (countT >= 1.25) state = "race";
+        } else if (state === "race" || state === "goal") {
+          if (state === "race") raceTime += dt;
+          for (var j = 0; j < racers.length; j++) updateRacer(racers[j], dt);
+          if (goalTimer > 0) {
+            goalTimer -= dt;
+            if (goalTimer <= 0) showResult();
+          }
+        } else {
+          // タイトル：その場でゆらゆら
+          for (var k = 0; k < racers.length; k++) {
+            var r = racers[k];
+            r.cy = groundY(r.x) - radiusOf(r) + r.lane + Math.sin(timeNow * 1.6 + r.phase) * 2.5;
+            r.angle = Math.sin(timeNow * 0.8 + r.phase) * 0.06;
+          }
+        }
+
+        // カメラ（本気ダッシュ中は置いていく：ぽよんが画面外へ消える）
+        var camTarget = player.x - (W * 0.30) / PPM;
+        if (honkiPhase !== 1) camX += (camTarget - camX) * Math.min(1, dt * 4);
+        if (camX < -4) camX = -4;
+
+        // HUD
+        if (state === "race" || state === "countdown" || state === "goal") {
+          hudDist.textContent = Math.min(COURSE, Math.max(0, Math.floor(player.x))) + "m / " + COURSE + "m";
+          hudRank.textContent = "いま " + rankOf(player) + "い";
+          updateProg();
+          updateHonkiBtn();
+        }
+        render();
+      }
+
+      makeRacers();
+      camX = player.x - (W * 0.30) / PPM;
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

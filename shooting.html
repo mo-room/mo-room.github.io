@@ -1,0 +1,1528 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ゆとりシューティングゲーム</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+
+      :root {
+        --bg: #eaf6fb;
+        --panel: #ffffff;
+        --ink: #2e4a57;
+        --ink-soft: #5d7d8a;
+        --accent: #ff9f68;
+        --accent-deep: #f07f3c;
+        --mint: #7fd8be;
+        --line: #cfe7ef;
+        --shadow: 0 10px 30px rgba(46, 74, 87, 0.12);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16222a;
+          --panel: #1f303b;
+          --ink: #e6f2f7;
+          --ink-soft: #a7c3cf;
+          --accent: #ffab7a;
+          --accent-deep: #ff9a55;
+          --mint: #5cc7a8;
+          --line: #33505f;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+
+      header { margin: 6px 2px 14px; }
+      h1 {
+        font-size: clamp(1.5rem, 5vw, 2.1rem);
+        font-weight: 800;
+        margin: 0 0 4px;
+        letter-spacing: 0.02em;
+      }
+      .sub {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 0.95rem;
+        line-height: 1.6;
+      }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 10px 16px;
+        box-shadow: var(--shadow);
+        margin-bottom: 12px;
+      }
+      .hud .item { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 0.98rem; white-space: nowrap; }
+      .hud .label { color: var(--ink-soft); font-size: 0.8rem; font-weight: 500; }
+      #hearts { font-size: 1.05rem; letter-spacing: 2px; color: #ff6b81; }
+      #hearts .lost { color: var(--line); }
+      .progress {
+        flex: 1 1 160px;
+        min-width: 140px;
+      }
+      .progress .track {
+        height: 12px;
+        border-radius: 999px;
+        background: var(--line);
+        overflow: hidden;
+        margin-top: 3px;
+      }
+      .progress .fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: var(--mint);
+        transition: width 0.25s ease;
+      }
+      .hud button {
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 0.88rem;
+        cursor: pointer;
+      }
+      .hud button:active { transform: scale(0.96); }
+
+      /* ---------- Stage ---------- */
+      .stage {
+        position: relative;
+        /* The stage is a touch wider than tall (5:4); cap its width so
+           the whole stage stays on screen instead of growing as tall
+           as the page is wide. */
+        max-width: min(100%, 720px);
+        margin: 0 auto;
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        border: 1px solid var(--line);
+        background: #aee3f7;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas { display: block; width: 100%; height: auto; }
+
+      /* Speech bubble that follows Poyon */
+      #bubble {
+        position: absolute;
+        left: 0; top: 0;
+        max-width: 46%;
+        background: #fff;
+        color: #2e4a57;
+        border: 2px solid #2e4a57;
+        border-radius: 14px;
+        padding: 6px 11px;
+        font-weight: 700;
+        font-size: clamp(0.78rem, 2.6vw, 0.95rem);
+        line-height: 1.35;
+        pointer-events: none;
+        opacity: 0;
+        transform: translate(-50%, -130%) scale(0.85);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        z-index: 3;
+        text-align: center;
+      }
+      #bubble::after {
+        content: "";
+        position: absolute;
+        left: 50%; bottom: -9px;
+        width: 14px; height: 14px;
+        background: #fff;
+        border-right: 2px solid #2e4a57;
+        border-bottom: 2px solid #2e4a57;
+        transform: translateX(-50%) rotate(45deg);
+        border-bottom-right-radius: 4px;
+      }
+      #bubble.show { opacity: 1; transform: translate(-50%, -130%) scale(1); }
+      #bubble.donmai { background: #fff3d6; }
+      /* King's bubble: smaller and wider (more horizontal) than
+         before, per the latest feedback — the previous size still
+         felt big and covered too much of the stage. Now it is a
+         low, wide strip: slightly smaller text than poyon's normal
+         bubble is NOT the goal (it must stay readable), so the text
+         is only a touch smaller than the last version while the
+         width grows, which keeps it to one or two short lines and
+         leaves the king below fully visible.
+         It is still NOT floated above the king with the -130%
+         translate: in portrait the stage is narrow and any "above the
+         head" placement ends up past the top edge, where
+         overflow:hidden clips it. Instead it is pinned to the top
+         inside the stage (JS sets top:10px) and only slides sideways
+         over the king, so it is always fully visible. */
+      #bubble.big {
+        max-width: 82%;
+        font-size: clamp(0.8rem, 2.4vw, 0.88rem);
+        line-height: 1.3;
+        padding: 5px 12px;
+        border-width: 2px;
+        border-radius: 10px;
+        transform: translate(-50%, 0) scale(0.85);
+      }
+      #bubble.big.show { transform: translate(-50%, 0) scale(1); }
+      /* Portrait screens (tablet held upright): wider still, so the
+         strip stays low and horizontal instead of stacking tall. */
+      @media (orientation: portrait) {
+        #bubble.big { max-width: 92%; }
+      }
+
+      /* Overlay (start / clear / rest) */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        text-align: center;
+        padding: 12px;
+        overflow-y: auto;
+        background: rgba(23, 52, 66, 0.45);
+        z-index: 4;
+      }
+      .overlay[hidden] { display: none; }
+      /* The overlay fades in gently instead of popping — part of the
+         calm "afterglow" feeling after a clear. */
+      .overlay:not([hidden]) { animation: overlayIn 1.1s ease both; }
+      @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+      .overlay .card {
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 20px;
+        padding: 22px 26px;
+        max-width: 420px;
+        width: 100%;
+        box-shadow: var(--shadow);
+      }
+      .overlay h2 { margin: 0 0 6px; font-size: 1.45rem; font-weight: 800; }
+      .overlay p { margin: 0 0 6px; color: var(--ink-soft); line-height: 1.65; font-size: 0.95rem; }
+      .overlay .big { font-size: 2rem; line-height: 1; margin-bottom: 4px; }
+      .btn-main {
+        margin-top: 10px;
+        border: none;
+        background: var(--accent);
+        color: #fff;
+        font-family: inherit;
+        font-weight: 800;
+        font-size: 1.05rem;
+        border-radius: 999px;
+        padding: 12px 30px;
+        min-height: 3rem;
+        cursor: pointer;
+        box-shadow: 0 5px 0 var(--accent-deep);
+      }
+      .btn-main:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-deep); }
+      /* Debug button: quietly secondary, under the main start button */
+      .btn-debug {
+        display: block;
+        margin: 12px auto 0;
+        border: 1.5px dashed var(--ink-soft);
+        background: transparent;
+        color: var(--ink-soft);
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 0.85rem;
+        border-radius: 999px;
+        padding: 8px 18px;
+        min-height: 2.5rem;
+        cursor: pointer;
+      }
+      .btn-debug:active { transform: scale(0.96); }
+
+      /* ---------- How to play ---------- */
+      .howto {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .howto .tip {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px 14px;
+        font-size: 0.9rem;
+        line-height: 1.6;
+      }
+      .howto .tip b { display: block; font-size: 0.95rem; margin-bottom: 2px; }
+      .howto .tip span { color: var(--ink-soft); }
+
+      @media (max-width: 560px) {
+        .overlay .card { padding: 14px 16px; border-radius: 16px; }
+        .overlay h2 { font-size: 1.12rem; }
+        .overlay p { font-size: 0.82rem; line-height: 1.5; }
+        .overlay .big { font-size: 1.3rem; margin-bottom: 2px; }
+        .btn-main { margin-top: 6px; padding: 10px 24px; font-size: 0.98rem; min-height: 2.75rem; }
+      }
+
+      footer {
+        margin-top: 18px;
+        color: var(--ink-soft);
+        font-size: 0.82rem;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>ゆとりシューティング</h1>
+      </header>
+
+      <div class="hud" aria-live="polite">
+        <div class="item"><span class="label">たいりょく</span><span id="hearts">♥♥♥♥♥</span></div>
+        <div class="item"><span class="label">ほし</span><span>★ <span id="score">0</span></span></div>
+        <div class="item"><span class="label">わりと倒した</span><span id="pops">0</span></div>
+        <div class="progress">
+          <span class="label">ゴールまで <span id="distLabel">0</span> / 700m</span>
+          <div class="track"><div class="fill" id="distFill"></div></div>
+        </div>
+        <button id="soundBtn" type="button">音：あり</button>
+        <button id="quitBtn" type="button" hidden>⏹ やめる</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="game" width="800" height="640"></canvas>
+        <div id="bubble" role="status"></div>
+
+        <div class="overlay" id="overlay">
+          <div class="card">
+            <div class="big" id="ovEmoji">🫧</div>
+            <h2 id="ovTitle">ぽよん、出発のじゅんび</h2>
+            <p id="ovText">ぽよん「いくよ〜。あとは、みんなが教えてくれるよ」</p>
+            <button class="btn-main" id="startBtn" type="button">スタート</button>
+            <button class="btn-debug" id="debugKingBtn" type="button">👑 デバッグ：ラスボスから始める</button>
+          </div>
+        </div>
+      </div>
+
+      <footer>ぽよんシリーズ（たぶん）第2弾</footer>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var W = 800, H = 640; // stage, slightly wider than tall (5:4)
+        var GOAL = 700;            // meters to clear (shortened)
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var stage = document.getElementById("stage");
+        var bubbleEl = document.getElementById("bubble");
+        var heartsEl = document.getElementById("hearts");
+        var scoreEl = document.getElementById("score");
+        var popsEl = document.getElementById("pops");
+        var distLabel = document.getElementById("distLabel");
+        var distFill = document.getElementById("distFill");
+        var overlay = document.getElementById("overlay");
+        var ovEmoji = document.getElementById("ovEmoji");
+        var ovTitle = document.getElementById("ovTitle");
+        var ovText = document.getElementById("ovText");
+        var startBtn = document.getElementById("startBtn");
+        var debugKingBtn = document.getElementById("debugKingBtn");
+        var soundBtn = document.getElementById("soundBtn");
+        var quitBtn = document.getElementById("quitBtn");
+
+        /* ---------------- sound (tiny, optional) ---------------- */
+        var audioCtx = null, soundOn = true;
+        function beep(freq, dur, type, vol, slideTo) {
+          if (!soundOn) return;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            var t = audioCtx.currentTime;
+            var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = type || "sine";
+            o.frequency.setValueAtTime(freq, t);
+            if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+            g.gain.setValueAtTime(vol || 0.08, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(t); o.stop(t + dur);
+          } catch (e) { /* sound is optional */ }
+        }
+        soundBtn.addEventListener("click", function () {
+          soundOn = !soundOn;
+          soundBtn.textContent = soundOn ? "音：あり" : "音：なし";
+          if (soundOn) beep(660, 0.08, "sine", 0.06);
+        });
+        /* Damage sound: a clear, punchy "ouch" — a low sawtooth
+           thud dropping in pitch, plus a short second knock, so a
+           hit is unmistakable even without looking at the hearts. */
+        function damageSound() {
+          if (!soundOn) return;
+          beep(190, 0.22, "sawtooth", 0.11, 65);
+          beep(95, 0.18, "square", 0.07, 55);
+          setTimeout(function () { beep(140, 0.14, "sawtooth", 0.08, 70); }, 85);
+        }
+
+        /* ---------------- speech lines ---------------- */
+        var CHEERS = [
+          "がんばれー！", "その調子その調子", "いい感じだよ〜", "ゆっくりでいいよ",
+          "ぼくは見てるよ", "すごいじゃん", "そのペースでOK", "空、きもちいいね",
+          "無理しないでね", "ほし集まってるよ", "ナイス〜", "ぽよん、応援してるよ"
+        ];
+        var DONMAI = [
+          "ドンマイ！", "だいじょうぶだよ", "あるある、そういう日もある",
+          "気にしない気にしない", "ちょっと休も？", "次いこ、次",
+          "当たっただけ。えらい", "痛くなかったことにするね"
+        ];
+        var POP_LINES = ["やったね！", "ぽんっ！", "ほし出たよ", "ナイス〜"];
+        var CLEAR_LINES = "ゴール！おつかれさま〜";
+        /* King Fuwamon lines */
+        var KING_HELP = [
+          "た、たすけてくれ〜！カラスが、カラスがのう…",
+          "おお〜、つつくな、つつくな〜",
+          "わしの王冠が目当てかいのう…",
+          "じいちゃん、もうふわふわできん…",
+          "カラスめ、昔は友達じゃったのに…",
+          "たすけてくれたら、飴ちゃんあげるで",
+          "おお、そこじゃ、そこ！頭の上があぶないんじゃ",
+          "目が、目が回る〜…"
+        ];
+        var KING_CROW_GONE = [
+          "おお！1わ 去ったぞい！",
+          "そうじゃそうじゃ、その調子じゃ！",
+          "ありがたや〜、もうちょいじゃ",
+          "おお、カラスが逃げた逃げた",
+          "わしの孫より頼りになるのう"
+        ];
+        var KING_THANKS = [
+          "おお〜！ありがとうじゃ〜！カラス、全員にげたぞい！",
+          "助かったわい…飴ちゃん、3つあげよう",
+          "わしの王国は平和じゃ〜。おぬしのおかげじゃよ",
+          "じいちゃん、感動でふわふわしとる…"
+        ];
+        var CROW_LINES = ["カー！（にげる）", "カー！（あわててる）", "カーッ！（もう来ない）"];
+
+        /* ---------------- game state ---------------- */
+        var state = "ready"; // ready | playing | clear | rest
+        var poyon, bullets, enemies, stars, particles, clouds, hills;
+        var boss, bossBullets, bossDone;
+        var king, crows, crowsRepelled, crowsSpawned, crowTimer, kingLineT;
+        var CROWS_TOTAL = 10;
+        var score, pops, dist, time, lastCheer, spawnTimer, starTimer, rafId, lastTs;
+        var starIntroDone, enemyIntroDone; // each thing teaches itself the first time it appears
+
+        function reset() {
+          poyon = { x: 130, y: H / 2, r: 30, hp: 5, inv: 0, vx: 0, vy: 0, squash: 0, blink: 0 };
+          bullets = []; enemies = []; stars = []; particles = [];
+          boss = null; bossBullets = []; bossDone = false;
+          king = null; crows = []; crowsRepelled = 0; crowsSpawned = 0; crowTimer = 0.5; kingLineT = 0;
+          clouds = []; hills = [];
+          for (var i = 0; i < 7; i++) clouds.push({ x: Math.random() * W, y: 30 + Math.random() * 150, s: 0.6 + Math.random() * 0.9, v: 12 + Math.random() * 18 });
+          for (var j = 0; j < 6; j++) hills.push({ x: j * 200 + Math.random() * 60, w: 220 + Math.random() * 120 });
+          starIntroDone = false; enemyIntroDone = false;
+          score = 0; pops = 0; dist = 0; time = 0;
+          lastCheer = 0; spawnTimer = 1.2; starTimer = 2.5;
+          updateHud();
+          hideBubble();
+        }
+
+        /* ---------------- bubble ---------------- */
+        var bubbleTimer = null;
+        var bubbleAtKing = false; // big lines are the king's: anchor his bubble over him, not over poyon
+        function say(text, isDonmai, ms, big) {
+          bubbleEl.textContent = text;
+          bubbleEl.className = "show" + (isDonmai ? " donmai" : "") + (big ? " big" : "");
+          bubbleAtKing = !!big;
+          // Pin the king's bubble inside the top of the stage right away,
+          // so even a line spoken while the loop is paused (the rescue
+          // "thank you" on the clear screen) can never start off-stage.
+          if (big) bubbleEl.style.top = "10px";
+          clearTimeout(bubbleTimer);
+          bubbleTimer = setTimeout(hideBubble, ms || 2200);
+        }
+        function hideBubble() { bubbleEl.className = ""; bubbleAtKing = false; }
+
+        /* ---------------- HUD ---------------- */
+        function updateHud() {
+          var s = "";
+          for (var i = 0; i < 5; i++) s += i < poyon.hp ? "♥" : '<span class="lost">♥</span>';
+          heartsEl.innerHTML = s;
+          scoreEl.textContent = score;
+          popsEl.textContent = pops;
+          var d = Math.min(GOAL, Math.floor(dist));
+          distLabel.textContent = d;
+          distFill.style.width = (d / GOAL * 100) + "%";
+        }
+
+        /* ---------------- input ---------------- */
+        var keys = {};
+        window.addEventListener("keydown", function (e) {
+          keys[e.key.toLowerCase()] = true;
+          if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
+        });
+        window.addEventListener("keyup", function (e) { keys[e.key.toLowerCase()] = false; });
+
+        var dragging = false, dragX = 0, dragY = 0;
+        var TOUCH_LIFT = 165; // on touch, poyon flies this far above the fingertip so your hand doesn't cover him (105 + one whole poyon, diameter 60, more than before)
+        function toGamePos(ev) {
+          var rect = canvas.getBoundingClientRect();
+          var lift = ev.pointerType === "touch" ? TOUCH_LIFT : 0;
+          return { x: (ev.clientX - rect.left) * W / rect.width, y: (ev.clientY - rect.top) * H / rect.height - lift };
+        }
+        stage.addEventListener("pointerdown", function (e) {
+          if (state !== "playing") return;
+          dragging = true;
+          var p = toGamePos(e); dragX = p.x; dragY = p.y;
+          stage.setPointerCapture(e.pointerId);
+        });
+        stage.addEventListener("pointermove", function (e) {
+          if (!dragging) return;
+          var p = toGamePos(e); dragX = p.x; dragY = p.y;
+        });
+        function endDrag() { dragging = false; }
+        stage.addEventListener("pointerup", endDrag);
+        stage.addEventListener("pointercancel", endDrag);
+
+        /* ---------------- spawning ---------------- */
+        function spawnEnemy() {
+          var y = 60 + Math.random() * (H - 150);
+          var en = {
+            x: W + 50, y: y, r: 26 + Math.random() * 8,
+            vx: 55 + Math.random() * 35,
+            wob: Math.random() * Math.PI * 2,
+            hue: ["#ffd9e8", "#ffe9c9", "#d9f2e2", "#e3e0ff"][Math.floor(Math.random() * 4)]
+          };
+          if (!enemyIntroDone) { enemyIntroDone = true; en.intro = true; } // first fuwamon introduces itself
+          enemies.push(en);
+        }
+        function spawnStar() {
+          var st = { x: W + 30, y: 50 + Math.random() * (H - 120), r: 13, vx: 70, spin: Math.random() * 3 };
+          if (!starIntroDone) { starIntroDone = true; st.intro = true; } // first star says "取ってー"
+          stars.push(st);
+        }
+        function burst(x, y, color, n) {
+          for (var i = 0; i < n; i++) {
+            var a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
+            particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.4, max: 1, color: color, r: 3 + Math.random() * 4 });
+          }
+        }
+
+        /* ---------------- getting hit (donmai) ---------------- */
+        function hitPoyon() {
+          poyon.hp--;
+          poyon.inv = 2.2;
+          burst(poyon.x, poyon.y, "#ffb3c1", 12);
+          damageSound();
+          say(DONMAI[Math.floor(Math.random() * DONMAI.length)], true, 2400);
+          updateHud();
+          if (poyon.hp <= 0) { restGame(); }
+        }
+
+        /* ---------------- mid-boss ---------------- */
+        function spawnBoss() {
+          boss = { x: W + 80, y: H / 2, r: 56, hp: 10, maxHp: 10, t: 0, fire: 1.4, hue: "#ffc9d9" };
+          bossBullets = [];
+          say("中ボスきたよ…でも ゆっくりね", false, 2400);
+          beep(196, 0.25, "sine", 0.06, 147);
+        }
+        function defeatBoss() {
+          var bx = boss.x, by = boss.y;
+          boss = null; bossDone = true; bossBullets = [];
+          pops++;
+          burst(bx, by, "#ffc9d9", 26);
+          burst(bx, by, "#ffd94d", 14);
+          for (var i = 0; i < 3; i++) stars.push({ x: bx + (Math.random() * 60 - 30), y: by + (Math.random() * 60 - 30), r: 13, vx: 30, spin: 0, fromPop: true });
+          say("中ボス やっつけた！すごい〜", false, 2600);
+          beep(523, 0.12, "triangle", 0.07);
+          setTimeout(function () { beep(784, 0.16, "triangle", 0.07); }, 120);
+          updateHud();
+        }
+        function updateBoss(dt) {
+          boss.t += dt;
+          var targetX = W - 170;
+          if (boss.x > targetX) {
+            boss.x -= 90 * dt;
+          } else {
+            boss.y = H / 2 + Math.sin(boss.t * 0.85) * 105;
+            // boss shots: slow, sparse, and they politely announce themselves
+            boss.fire -= dt;
+            if (boss.fire <= 0) {
+              boss.fire = 1.7;
+              var ang = Math.atan2(poyon.y - boss.y, poyon.x - boss.x);
+              var spd = 118;
+              bossBullets.push({ x: boss.x - boss.r, y: boss.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 11 });
+              beep(330, 0.1, "sine", 0.04, 262);
+            }
+          }
+          bossBullets.forEach(function (bb) { bb.x += bb.vx * dt; bb.y += bb.vy * dt; });
+          bossBullets = bossBullets.filter(function (bb) { return bb.x > -30 && bb.y > -30 && bb.y < H + 30; });
+
+          // poyon's bubbles vs boss
+          for (var j = bullets.length - 1; j >= 0; j--) {
+            var b = bullets[j];
+            var dx = b.x - boss.x, dy = b.y - boss.y;
+            if (dx * dx + dy * dy < (boss.r + b.r) * (boss.r + b.r)) {
+              bullets.splice(j, 1);
+              boss.hp--;
+              burst(b.x, b.y, "#ffd9e8", 5);
+              beep(440, 0.08, "sine", 0.05, 620);
+              if (boss.hp <= 0) { defeatBoss(); return; }
+            }
+          }
+
+          // boss bullets vs poyon (donmai time)
+          if (boss && poyon.inv <= 0) {
+            for (var k = 0; k < bossBullets.length; k++) {
+              var bb2 = bossBullets[k];
+              var bx2 = bb2.x - poyon.x, by2 = bb2.y - poyon.y;
+              var rr = poyon.r + bb2.r - 6;
+              if (bx2 * bx2 + by2 * by2 < rr * rr) {
+                bossBullets.splice(k, 1);
+                hitPoyon();
+                break;
+              }
+            }
+          }
+          // bumping into the boss also counts
+          if (boss && poyon.inv <= 0) {
+            var cx = boss.x - poyon.x, cy = boss.y - poyon.y;
+            var cr = poyon.r + boss.r - 10;
+            if (cx * cx + cy * cy < cr * cr) hitPoyon();
+          }
+        }
+
+        /* ---------------- final boss: King Fuwamon ---------------- */
+        function spawnKing() {
+          // The king first appears as a proper final boss, cackling
+          // like a villain. Only after a few seconds do the crows
+          // arrive and start pecking him — then he switches to
+          // begging for help (phase "help").
+          // His first line is NOT spoken here: he spawns off-screen
+          // (x = W + 100) and needs ~3.3s to slide into place, so a
+          // line spoken at spawn time played while only a thin slice
+          // of him was visible at the right edge — he looked squished
+          // thin. The line (and its laugh beeps) now wait in
+          // updateKing until he has fully entered (saidVillain).
+          king = { x: W + 100, y: H / 2, r: 68, t: 0, rescued: false, hue: "#ffe9c9", phase: "villain", villainT: 3.4, saidVillain: false };
+          crows = []; crowsRepelled = 0; crowsSpawned = 0; crowTimer = 0.6; kingLineT = 0;
+          enemies = []; // the regular fuwamon politely leave
+        }
+        function spawnCrow() {
+          crows.push({
+            ang: Math.random() * Math.PI * 2,
+            rad: 100 + Math.random() * 50,
+            speed: 0.8 + Math.random() * 0.7,
+            mode: "in",
+            t: Math.random() * 10,
+            diveT: 3.5 + Math.random() * 4,
+            x: W + 40, y: 40 + Math.random() * 120,
+            vx: 0, vy: 0
+          });
+          crowsSpawned++;
+        }
+        function rescueKing() {
+          king.rescued = true;
+          // Afterglow: the fight ends but the scene lingers a while —
+          // king and poyon just float together before the clear
+          // screen appears (see the rescued branch of updateKing).
+          king.rescueT = 4.6;
+          king.yoinStep = 0;
+          burst(king.x, king.y - 20, "#ffd94d", 26);
+          burst(king.x, king.y, "#ffd9e8", 18);
+          say("👑 " + KING_THANKS[Math.floor(Math.random() * KING_THANKS.length)], false, 3400, true);
+          beep(523, 0.12, "triangle", 0.07);
+          setTimeout(function () { beep(659, 0.12, "triangle", 0.07); }, 130);
+          setTimeout(function () { beep(784, 0.22, "triangle", 0.07); }, 260);
+        }
+        function updateKing(dt) {
+          king.t += dt;
+          if (king.rescued) {
+            king.y = H / 2 + Math.sin(king.t * 1.4) * 16;
+            king.rescueT -= dt;
+            // Afterglow beat: once the king's thank-you bubble has
+            // had its time, poyon murmurs one quiet line, with
+            // gentle sparkles drifting around the two of them.
+            if (king.rescueT < 1.3 && king.yoinStep === 0) {
+              king.yoinStep = 1;
+              say("やったね〜。空、きれいだね", false, 1300);
+            }
+            if (Math.random() < dt * 2.5) {
+              var sx = (Math.random() < 0.5 ? king.x : poyon.x) + (Math.random() * 90 - 45);
+              var sy = (Math.random() < 0.5 ? king.y : poyon.y) + (Math.random() * 70 - 35);
+              particles.push({ x: sx, y: sy, vx: Math.random() * 16 - 8, vy: -14 - Math.random() * 16, life: 1.3, max: 1.3, color: "#ffd94d", r: 2.5 + Math.random() * 2.5 });
+            }
+            if (king.rescueT <= 0 && state === "playing") clearGame();
+            return;
+          }
+          if (king.x > W - 185) {
+            king.x -= 85 * dt;
+          } else {
+            king.y = H / 2 + Math.sin(king.t * 0.6) * 26;
+          }
+          // Villain phase: no crows yet, no begging — he is still
+          // busy being the final boss. When the timer runs out, the
+          // first crow swoops in, starts pecking, and the act drops.
+          if (king.phase === "villain") {
+            // Wait until he has slid fully into place before he
+            // opens his mouth (see spawnKing): speaking earlier made
+            // him deliver his big entrance line as a thin slice at
+            // the screen edge. The villain timer only starts once
+            // the line is out, so he still gets his full on-screen
+            // moment as the final boss before the crows arrive.
+            if (!king.saidVillain) {
+              if (king.x <= W - 185) {
+                king.saidVillain = true;
+                say("👑 ハッハー！待っておったぞ ぽよん", false, 3000, true);
+                beep(147, 0.22, "sawtooth", 0.05, 110);
+                setTimeout(function () { beep(147, 0.22, "sawtooth", 0.05, 110); }, 240);
+                setTimeout(function () { beep(196, 0.3, "sawtooth", 0.05, 98); }, 480);
+              }
+              return;
+            }
+            king.villainT -= dt;
+            if (king.villainT <= 0) {
+              king.phase = "help";
+              spawnCrow();
+              crowTimer = 1.2;
+              kingLineT = 5.5;
+              say("👑 た、たすけてくれ〜！カラスが、カラスがのう…", false, 3200, true);
+              beep(196, 0.25, "sine", 0.06, 147);
+              setTimeout(function () { beep(262, 0.25, "sine", 0.05, 196); }, 200);
+            }
+            return;
+          }
+          // the king calls for help every so often
+          kingLineT -= dt;
+          if (kingLineT <= 0) {
+            kingLineT = 5.5;
+            say("👑 " + KING_HELP[Math.floor(Math.random() * KING_HELP.length)], false, 3200, true);
+          }
+          // keep up to 3 crows around the king
+          crowTimer -= dt;
+          var active = 0;
+          crows.forEach(function (c) { if (c.mode !== "flee") active++; });
+          if (crowTimer <= 0 && crowsSpawned < CROWS_TOTAL && active < 3) {
+            crowTimer = 0.9;
+            spawnCrow();
+          }
+          // move crows
+          crows.forEach(function (c) {
+            c.t += dt;
+            if (c.mode === "flee") {
+              c.x += 270 * dt; c.y -= 200 * dt;
+              return;
+            }
+            var px = king.x + Math.cos(c.ang) * c.rad * 0.85;
+            var py = king.y + Math.sin(c.ang) * c.rad * 0.55 - 14;
+            if (c.mode === "in" || c.mode === "return") {
+              c.x += (px - c.x) * Math.min(1, dt * 2.2);
+              c.y += (py - c.y) * Math.min(1, dt * 2.2);
+              if (Math.abs(px - c.x) < 14 && Math.abs(py - c.y) < 14) c.mode = "peck";
+            } else if (c.mode === "peck") {
+              c.ang += c.speed * dt * 0.55;
+              c.x = px; c.y = py + Math.sin(c.t * 9) * 4;
+              c.diveT -= dt;
+              if (c.diveT <= 0) {
+                c.mode = "dive";
+                var a = Math.atan2(poyon.y - c.y, poyon.x - c.x);
+                c.vx = Math.cos(a) * 150; c.vy = Math.sin(a) * 150;
+              }
+            } else if (c.mode === "dive") {
+              c.x += c.vx * dt; c.y += c.vy * dt;
+              if (c.x < poyon.x - 70 || c.y < -20 || c.y > H + 20) { c.mode = "return"; c.diveT = 4 + Math.random() * 4; }
+            }
+          });
+          crows = crows.filter(function (c) { return !(c.mode === "flee" && (c.x > W + 60 || c.y < -60)); });
+
+          // poyon's bubbles vs crows: one hit and they flee
+          for (var i = crows.length - 1; i >= 0; i--) {
+            var c2 = crows[i];
+            if (c2.mode === "flee") continue;
+            for (var j = bullets.length - 1; j >= 0; j--) {
+              var b = bullets[j];
+              var dx = b.x - c2.x, dy = b.y - c2.y;
+              if (dx * dx + dy * dy < 30 * 30) {
+                bullets.splice(j, 1);
+                c2.mode = "flee";
+                c2.cry = CROW_LINES[Math.floor(Math.random() * CROW_LINES.length)]; // the crow's own cry, drawn over the crow itself (see drawCrow) — never in poyon's bubble
+                crowsRepelled++;
+                pops++;
+                burst(c2.x, c2.y, "#5a6672", 8);
+                stars.push({ x: c2.x, y: c2.y, r: 13, vx: 30, spin: 0, fromPop: true });
+                beep(700, 0.1, "square", 0.03, 980);
+                if (crowsRepelled < CROWS_TOTAL && crowsRepelled % 2 === 0) {
+                  // The king comments only on even counts (2, 4, 6, 8),
+                  // so his lines come half as often — and with no
+                  // "（あと何わ）" suffix; the remaining count lives
+                  // only on the bar above the king.
+                  say("👑 " + KING_CROW_GONE[Math.floor(Math.random() * KING_CROW_GONE.length)], false, 2600, true);
+                  kingLineT = Math.max(kingLineT, 2.6);
+                }
+                updateHud();
+                break;
+              }
+            }
+          }
+
+          // a diving crow bumping poyon: donmai, and the crow wanders back
+          if (poyon.inv <= 0) {
+            for (var k = 0; k < crows.length; k++) {
+              var c3 = crows[k];
+              if (c3.mode !== "dive") continue;
+              var cx = c3.x - poyon.x, cy = c3.y - poyon.y;
+              var rr = poyon.r + 14;
+              if (cx * cx + cy * cy < rr * rr) {
+                c3.mode = "return"; c3.diveT = 4 + Math.random() * 4;
+                hitPoyon();
+                break;
+              }
+            }
+          }
+
+          if (crowsRepelled >= CROWS_TOTAL && !king.rescued && state === "playing") rescueKing();
+        }
+
+        /* ---------------- update ---------------- */
+        var fireTimer = 0;
+        function update(dt) {
+          time += dt;
+          if (!boss && !king) {
+            dist += dt * 14; // gentle pace, relaxed
+            if (!bossDone && dist >= GOAL / 2) spawnBoss();
+            else if (dist >= GOAL && state === "playing") spawnKing();
+          }
+
+          // cheer every so often (the king gets the mic during the rescue)
+          if (!king && time - lastCheer > 7) {
+            lastCheer = time;
+            say(CHEERS[Math.floor(Math.random() * CHEERS.length)], false, 2000);
+          }
+
+          // movement
+          var speed = 300;
+          var mx = 0, my = 0;
+          if (keys["arrowleft"] || keys["a"]) mx -= 1;
+          if (keys["arrowright"] || keys["d"]) mx += 1;
+          if (keys["arrowup"] || keys["w"]) my -= 1;
+          if (keys["arrowdown"] || keys["s"]) my += 1;
+          if (dragging) {
+            var dx = dragX - poyon.x, dy = dragY - poyon.y;
+            poyon.x += dx * Math.min(1, dt * 10);
+            poyon.y += dy * Math.min(1, dt * 10);
+          } else {
+            if (mx && my) { mx *= 0.707; my *= 0.707; }
+            poyon.x += mx * speed * dt;
+            poyon.y += my * speed * dt;
+          }
+          poyon.x = Math.max(poyon.r, Math.min(W * 0.72, poyon.x));
+          poyon.y = Math.max(poyon.r, Math.min(H - poyon.r - 6, poyon.y));
+          poyon.squash = Math.sin(time * 3) * 0.05;
+          poyon.blink = (time % 3.4) < 0.12;
+          if (poyon.inv > 0) poyon.inv -= dt;
+
+          // auto fire: soap bubbles
+          fireTimer -= dt;
+          if (fireTimer <= 0) {
+            fireTimer = 0.65; // slower, more relaxed rate of fire
+            bullets.push({ x: poyon.x + poyon.r, y: poyon.y - 4, vx: 460, r: 9, wob: Math.random() * 6 });
+            beep(880 + Math.random() * 120, 0.05, "sine", 0.015);
+          }
+          bullets = bullets.filter(function (b) {
+            b.x += b.vx * dt; b.y += Math.sin(time * 6 + b.wob) * 14 * dt;
+            return b.x < W + 20;
+          });
+
+          // enemies (they politely sit out the boss fights)
+          if (!boss && !king) {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) { spawnTimer = 1.5 + Math.random() * 1.3; spawnEnemy(); }
+          }
+          enemies.forEach(function (en) {
+            en.x -= en.vx * dt;
+            en.wob += dt * 2;
+            en.y += Math.sin(en.wob) * 16 * dt;
+          });
+          enemies = enemies.filter(function (en) { return en.x > -60; });
+
+          // stars drifting by
+          starTimer -= dt;
+          if (starTimer <= 0) { starTimer = 3 + Math.random() * 3; spawnStar(); }
+          stars.forEach(function (st) { st.x -= st.vx * dt; st.spin += dt * 2; });
+          stars = stars.filter(function (st) { return st.x > -30; });
+
+          // bullet vs enemy
+          for (var i = enemies.length - 1; i >= 0; i--) {
+            var en = enemies[i], hit = false;
+            for (var j = bullets.length - 1; j >= 0; j--) {
+              var b = bullets[j];
+              var ddx = b.x - en.x, ddy = b.y - en.y;
+              if (ddx * ddx + ddy * ddy < (en.r + b.r) * (en.r + b.r)) {
+                bullets.splice(j, 1); hit = true; break;
+              }
+            }
+            if (hit) {
+              burst(en.x, en.y, en.hue, 10);
+              stars.push({ x: en.x, y: en.y, r: 13, vx: 30, spin: 0, fromPop: true });
+              enemies.splice(i, 1);
+              pops++;
+              beep(520, 0.12, "sine", 0.06, 990);
+              if (Math.random() < 0.3) say(POP_LINES[Math.floor(Math.random() * POP_LINES.length)], false, 1300);
+              updateHud();
+            }
+          }
+
+          // mid-boss
+          if (boss) updateBoss(dt);
+
+          // final boss: rescue the king
+          if (king) updateKing(dt);
+
+          // poyon vs star
+          for (var k = stars.length - 1; k >= 0; k--) {
+            var st2 = stars[k];
+            var sx = st2.x - poyon.x, sy = st2.y - poyon.y;
+            if (sx * sx + sy * sy < (poyon.r + st2.r + 4) * (poyon.r + st2.r + 4)) {
+              stars.splice(k, 1);
+              score++;
+              burst(st2.x, st2.y, "#ffd94d", 6);
+              beep(1180, 0.09, "triangle", 0.05, 1560);
+              updateHud();
+            }
+          }
+
+          // poyon vs enemy (donmai time)
+          if (poyon.inv <= 0) {
+            for (var m = 0; m < enemies.length; m++) {
+              var e2 = enemies[m];
+              var ex = e2.x - poyon.x, ey = e2.y - poyon.y;
+              var rr = poyon.r + e2.r - 8;
+              if (ex * ex + ey * ey < rr * rr) {
+                enemies.splice(m, 1);
+                hitPoyon();
+                break;
+              }
+            }
+          }
+
+          // background drift
+          clouds.forEach(function (c) { c.x -= c.v * dt; if (c.x < -120) { c.x = W + 60; c.y = 30 + Math.random() * 150; } });
+          hills.forEach(function (h) { h.x -= 26 * dt; if (h.x + h.w < 0) h.x = W + 40; });
+
+          // particles
+          particles.forEach(function (p) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+          particles = particles.filter(function (p) { return p.life > 0; });
+
+          // bubble follows poyon — except the king's lines, which sit over the king himself
+          var rect = stage.getBoundingClientRect();
+          var anchorX = poyon.x, anchorTop = poyon.y - poyon.r;
+          if (bubbleAtKing && king) { anchorX = king.x; anchorTop = king.y - king.r - 52; }
+          var bx = anchorX / W * rect.width;
+          var halfB = bubbleEl.offsetWidth / 2 + 8;
+          bx = Math.max(halfB, Math.min(rect.width - halfB, bx));
+          bubbleEl.style.left = bx + "px";
+          if (bubbleAtKing) {
+            // King's big bubble: pinned to the top INSIDE the stage, with
+            // no upward translate (see the #bubble.big CSS). It only
+            // follows the king sideways (bx above). The previous fix
+            // clamped an "above the king's head" anchor by the bubble's
+            // own height, but on a portrait tablet the big text wraps
+            // taller, the stage is shorter in CSS pixels than the game
+            // coordinates suggest, and the bubble still ended up clipped
+            // at the top. A fixed 10px from the stage's top edge cannot
+            // go off-stage at any size or orientation.
+            bubbleEl.style.top = "10px";
+          } else {
+            // Poyon's own bubble floats 130% of its height above him (see
+            // the translate in CSS); clamp the anchor so the whole bubble
+            // (top edge at byPx - 1.3*bh, bottom edge at byPx - 0.3*bh)
+            // stays inside the stage, top edge winning if it can't fit.
+            var byPx = anchorTop / H * rect.height;
+            var bh = bubbleEl.offsetHeight;
+            if (bh > 0) {
+              var minTop = bh * 1.3 + 6;
+              var maxTop = rect.height - 6 + bh * 0.3;
+              byPx = Math.max(minTop, Math.min(byPx, maxTop));
+            }
+            bubbleEl.style.top = byPx + "px";
+          }
+        }
+
+        /* ---------------- drawing ---------------- */
+        function drawCloud(x, y, s) {
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.beginPath();
+          ctx.arc(x, y, 22 * s, 0, Math.PI * 2);
+          ctx.arc(x + 24 * s, y + 4 * s, 17 * s, 0, Math.PI * 2);
+          ctx.arc(x - 24 * s, y + 5 * s, 15 * s, 0, Math.PI * 2);
+          ctx.arc(x + 2 * s, y + 9 * s, 18 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // a little speech bubble an object uses to introduce itself
+        function drawCallout(x, yTop, text) {
+          ctx.save();
+          ctx.font = "700 14px 'M PLUS Rounded 1c', sans-serif";
+          var tw = ctx.measureText(text).width;
+          var bw = tw + 18, bh = 26;
+          var bx = Math.max(4, Math.min(W - bw - 4, x - bw / 2));
+          var by = Math.max(4, yTop - bh - 10);
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 9); ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x - 5, by + bh - 2); ctx.lineTo(x + 5, by + bh - 2); ctx.lineTo(x, by + bh + 6); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#2e4a57"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(text, bx + bw / 2, by + bh / 2 + 1);
+          ctx.restore();
+        }
+        function drawStar(x, y, r, rot) {
+          ctx.save();
+          ctx.translate(x, y); ctx.rotate(rot);
+          ctx.fillStyle = "#ffd94d";
+          ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (var i = 0; i < 10; i++) {
+            var rad = i % 2 === 0 ? r : r * 0.48;
+            var a = i * Math.PI / 5 - Math.PI / 2;
+            if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        function drawBoss() {
+          if (!boss) return;
+          var b = boss;
+          ctx.save();
+          ctx.translate(b.x, b.y + Math.sin(b.t * 2) * 3);
+          // big balloon body
+          ctx.fillStyle = b.hue;
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3.4;
+          ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // cheeks
+          ctx.fillStyle = "rgba(255,120,150,0.5)";
+          ctx.beginPath(); ctx.arc(-30, 12, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(30, 12, 10, 0, Math.PI * 2); ctx.fill();
+          // half-asleep, slightly grumpy eyes
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-26, -8); ctx.lineTo(-10, -5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(26, -8); ctx.lineTo(10, -5); ctx.stroke();
+          // small open mouth
+          ctx.beginPath(); ctx.arc(0, 12, 6, 0, Math.PI * 2); ctx.stroke();
+          // crown
+          ctx.fillStyle = "#ffd94d"; ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-16, -b.r + 6); ctx.lineTo(-16, -b.r - 8); ctx.lineTo(-8, -b.r); ctx.lineTo(0, -b.r - 10); ctx.lineTo(8, -b.r); ctx.lineTo(16, -b.r - 8); ctx.lineTo(16, -b.r + 6); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // knot + string
+          ctx.fillStyle = b.hue; ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3.4;
+          ctx.beginPath(); ctx.moveTo(-6, b.r - 1); ctx.lineTo(6, b.r - 1); ctx.lineTo(0, b.r + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "rgba(46,74,87,0.5)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, b.r + 9); ctx.quadraticCurveTo(6, b.r + 24, 0, b.r + 36); ctx.stroke();
+          ctx.restore();
+          // name + HP bar
+          ctx.save();
+          ctx.font = "700 14px 'M PLUS Rounded 1c', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#2e4a57";
+          ctx.fillText("中ボス でかふわもん", b.x, b.y - b.r - 32);
+          var bw = 110, bh = 10, bx0 = b.x - bw / 2, by0 = b.y - b.r - 26;
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(bx0, by0, bw, bh, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ff8fab";
+          var fw = (bw - 3) * Math.max(0, b.hp / b.maxHp);
+          if (fw > 0) { ctx.beginPath(); ctx.roundRect(bx0 + 1.5, by0 + 1.5, fw, bh - 3, 4); ctx.fill(); }
+          ctx.restore();
+        }
+        function drawBossBullet(bb) {
+          ctx.save();
+          ctx.translate(bb.x, bb.y);
+          ctx.fillStyle = "#ff8fab";
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(0, 0, bb.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#2e4a57";
+          ctx.beginPath(); ctx.arc(-3.5, -1, 1.7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(3.5, -1, 1.7, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(0, 2.5, 3, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          ctx.restore();
+          // the bullet's own little warning speech bubble
+          ctx.save();
+          ctx.font = "700 12px 'M PLUS Rounded 1c', sans-serif";
+          var tw = ctx.measureText("よけてー").width;
+          var bw2 = tw + 14, bh2 = 20;
+          var bx = bb.x - bw2 / 2, by = bb.y - bb.r - bh2 - 9;
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(bx, by, bw2, bh2, 8); ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(bb.x - 4, by + bh2 - 2); ctx.lineTo(bb.x + 4, by + bh2 - 2); ctx.lineTo(bb.x, by + bh2 + 5); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#2e4a57"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("よけてー", bb.x, by + bh2 / 2 + 1);
+          ctx.restore();
+        }
+        function drawKing() {
+          if (!king) return;
+          var k = king;
+          ctx.save();
+          ctx.translate(k.x, k.y + Math.sin(k.t * 2) * 3);
+          // royal cape: deep red mantle flowing behind him
+          ctx.fillStyle = "#c0392b";
+          ctx.strokeStyle = "#8e2a20"; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-k.r + 6, -18);
+          ctx.quadraticCurveTo(-k.r - 26, 22, -k.r + 2, k.r + 26);
+          ctx.quadraticCurveTo(-k.r / 2, k.r + 10, 0, k.r + 22);
+          ctx.quadraticCurveTo(k.r / 2, k.r + 10, k.r - 2, k.r + 26);
+          ctx.quadraticCurveTo(k.r + 26, 22, k.r - 6, -18);
+          ctx.quadraticCurveTo(0, 6, -k.r + 6, -18);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // big balloon body
+          ctx.fillStyle = k.hue;
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3.6;
+          ctx.beginPath(); ctx.arc(0, 0, k.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // royal beard: ONE fluffy white mass under the chin, drawn as
+          // a single scalloped shape with one outline. (The old ermine
+          // collar was a ring of separate white circles, each with a
+          // gold rim and a dark spot — from any distance it read as a
+          // necklace of eyeballs. Horror. Never again.)
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-48, 18);
+          ctx.quadraticCurveTo(0, 38, 48, 18);        // top edge, bowing down under the mouth
+          ctx.quadraticCurveTo(56, 38, 44, 52);       // right side
+          for (var bi = 0; bi < 6; bi++) {            // scalloped bottom edge, right to left
+            var sx0 = 44 - bi * (88 / 6), sx1 = 44 - (bi + 1) * (88 / 6);
+            ctx.quadraticCurveTo((sx0 + sx1) / 2, 69, sx1, 52);
+          }
+          ctx.quadraticCurveTo(-56, 38, -48, 18);     // left side
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // faint fluff lines inside the beard (no dots, no rims)
+          ctx.strokeStyle = "rgba(46,74,87,0.16)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(-16, 34, 10, 0.3 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+          ctx.beginPath(); ctx.arc(16, 34, 10, 0.2 * Math.PI, 0.7 * Math.PI); ctx.stroke();
+          // gold medallion on a chain
+          ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(0, 22, 26, 0.35 * Math.PI, 0.65 * Math.PI); ctx.stroke();
+          ctx.fillStyle = "#ffd94d"; ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 46, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ff8fab";
+          ctx.beginPath(); ctx.arc(0, 46, 3.6, 0, Math.PI * 2); ctx.fill();
+          // cheeks
+          ctx.fillStyle = "rgba(255,120,150,0.5)";
+          ctx.beginPath(); ctx.arc(-38, 12, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(38, 12, 11, 0, Math.PI * 2); ctx.fill();
+          var villain = king.phase === "villain" && !king.rescued;
+          // eyebrows: sharply angled down toward the centre while he
+          // is playing the villain; neat regal arcs otherwise
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3; ctx.lineCap = "round";
+          if (villain) {
+            ctx.lineWidth = 3.6;
+            ctx.beginPath(); ctx.moveTo(-29, -24); ctx.lineTo(-11, -16); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(29, -24); ctx.lineTo(11, -16); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(-20, -20, 9, 1.2 * Math.PI, 1.8 * Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(20, -20, 9, 1.2 * Math.PI, 1.8 * Math.PI); ctx.stroke();
+          }
+          // eyes: smug dots for the villain act, worried arcs while
+          // the crows are at him, happy arcs when rescued
+          ctx.lineWidth = 3;
+          if (villain) {
+            ctx.fillStyle = "#2e4a57";
+            ctx.beginPath(); ctx.arc(-20, -4, 3.4, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(20, -4, 3.4, 0, Math.PI * 2); ctx.fill();
+          } else if (king.rescued) {
+            ctx.beginPath(); ctx.arc(-20, -4, 7, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(20, -4, 7, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(-20, -2, 6.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(20, -2, 6.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          }
+          // mouth: a wide cackling grin for the villain act, a proud
+          // smile when rescued, a small worried frown otherwise
+          ctx.beginPath();
+          if (villain) ctx.arc(0, 8, 12, 0.08 * Math.PI, 0.92 * Math.PI);
+          else if (king.rescued) ctx.arc(0, 16, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+          else ctx.arc(0, 26, 5, 1.1 * Math.PI, 1.9 * Math.PI);
+          ctx.stroke();
+          // grand royal crown: taller, with a red velvet band and more jewels
+          ctx.fillStyle = "#c0392b"; ctx.strokeStyle = "#8e2a20"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-27, -k.r + 2, 54, 10, 4); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ffd94d"; ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-27, -k.r + 4); ctx.lineTo(-27, -k.r - 20); ctx.lineTo(-14, -k.r - 4); ctx.lineTo(0, -k.r - 24); ctx.lineTo(14, -k.r - 4); ctx.lineTo(27, -k.r - 20); ctx.lineTo(27, -k.r + 4); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ff8fab";
+          ctx.beginPath(); ctx.arc(0, -k.r - 6, 4.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#7fb8d8";
+          ctx.beginPath(); ctx.arc(-18, -k.r - 4, 3.4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(18, -k.r - 4, 3.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#7fd8be";
+          ctx.beginPath(); ctx.arc(-9, -k.r + 7, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(9, -k.r + 7, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(0, -k.r + 7, 2.6, 0, Math.PI * 2); ctx.fill();
+          // crown sparkles
+          ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2; ctx.lineCap = "round";
+          var sp = 3 + Math.sin(k.t * 3) * 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-34, -k.r - 18 - sp); ctx.lineTo(-34, -k.r - 18 + sp);
+          ctx.moveTo(-34 - sp, -k.r - 18); ctx.lineTo(-34 + sp, -k.r - 18);
+          ctx.moveTo(34, -k.r - 24 - sp); ctx.lineTo(34, -k.r - 24 + sp);
+          ctx.moveTo(34 - sp, -k.r - 24); ctx.lineTo(34 + sp, -k.r - 24);
+          ctx.stroke();
+          // golden sceptre floating beside him (orb + jewel on top)
+          ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(k.r + 16, -2); ctx.lineTo(k.r + 16, 52);
+          ctx.stroke();
+          ctx.fillStyle = "#ffd94d"; ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(k.r + 16, -12, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ff8fab";
+          ctx.beginPath(); ctx.arc(k.r + 16, -12, 4.4, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#e8a91c"; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(k.r + 16, -30); ctx.lineTo(k.r + 16, -24);
+          ctx.moveTo(k.r + 11, -27); ctx.lineTo(k.r + 21, -27);
+          ctx.stroke();
+          // knot + string
+          ctx.fillStyle = k.hue; ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3.6;
+          ctx.beginPath(); ctx.moveTo(-7, k.r - 1); ctx.lineTo(7, k.r - 1); ctx.lineTo(0, k.r + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "rgba(46,74,87,0.5)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, k.r + 10); ctx.quadraticCurveTo(7, k.r + 26, 0, k.r + 40); ctx.stroke();
+          // sweat drops while the crows are at him (not during the villain act)
+          if (!king.rescued && king.phase !== "villain") {
+            ctx.fillStyle = "rgba(120,200,240,0.9)";
+            var sd = Math.sin(k.t * 5) * 2;
+            ctx.beginPath(); ctx.ellipse(-k.r - 8, -18 + sd, 4, 6, 0.3, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(k.r + 2, -30 - sd, 4, 6, -0.3, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+
+          // (the king's speech uses the big HTML bubble, anchored over the king — see update())
+
+          // name + crows-remaining bar
+          ctx.save();
+          ctx.font = "700 14px 'M PLUS Rounded 1c', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#2e4a57";
+          ctx.fillText("ラスボス キングふわもん", k.x, k.y - k.r - 34);
+          var bw = 150, bh = 12, bx0 = k.x - bw / 2, by0 = k.y - k.r - 28;
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(bx0, by0, bw, bh, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#7fb8d8";
+          var fw = (bw - 3) * (crowsRepelled / CROWS_TOTAL);
+          if (fw > 0) { ctx.beginPath(); ctx.roundRect(bx0 + 1.5, by0 + 1.5, fw, bh - 3, 4); ctx.fill(); }
+          ctx.font = "700 12px 'M PLUS Rounded 1c', sans-serif";
+          ctx.fillStyle = "#2e4a57";
+          ctx.fillText(king.rescued ? "カラス、全員にげた！" : (king.phase === "villain" ? "ラスボス 登場！" : "カラス あと " + (CROWS_TOTAL - crowsRepelled) + " わ"), k.x, by0 + bh + 14);
+          ctx.restore();
+        }
+        function drawCrow(c) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          if (c.mode === "flee") ctx.rotate(-0.45);
+          else if (c.mode === "dive") ctx.rotate(0.25);
+          var flap = Math.sin(time * 16 + c.t * 8) * 0.55;
+          // tail
+          ctx.fillStyle = "#454c59";
+          ctx.beginPath();
+          ctx.moveTo(10, 0); ctx.lineTo(24, -6); ctx.lineTo(24, 6); ctx.closePath(); ctx.fill();
+          // body
+          ctx.fillStyle = "#333a45";
+          ctx.beginPath(); ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
+          // flapping wing
+          ctx.save();
+          ctx.translate(0, -4); ctx.rotate(flap);
+          ctx.fillStyle = "#4a5261";
+          ctx.beginPath(); ctx.ellipse(-2, -8, 13, 5.5, -0.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          // head (faces left, toward the king / poyon)
+          ctx.fillStyle = "#333a45";
+          ctx.beginPath(); ctx.arc(-15, -4, 8, 0, Math.PI * 2); ctx.fill();
+          // beak
+          ctx.fillStyle = "#f5a623";
+          ctx.beginPath();
+          ctx.moveTo(-21, -6); ctx.lineTo(-30, -2.5); ctx.lineTo(-21, 0); ctx.closePath(); ctx.fill();
+          // eye
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(-17, -6, 2.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#1c2129";
+          ctx.beginPath(); ctx.arc(-17.6, -6, 1.3, 0, Math.PI * 2); ctx.fill();
+          // the crow's own cry, floating over the crow itself as it flees
+          if (c.mode === "flee") {
+            ctx.fillStyle = "rgba(46,74,87,0.85)";
+            ctx.font = "700 13px 'M PLUS Rounded 1c', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(c.cry || "カー！", 0, -20);
+          }
+          ctx.restore();
+        }
+        /* Poyon's official design (decided 2026-12-01): a round body
+           with feet and nothing else. Body is a very pale pink; the
+           feet (when shown) are a light yellow. While flying or
+           rolling the feet are tucked inside the body — this game is
+           all flying, so poyon is drawn as the plain round body with
+           the feet stored away. */
+        var POYON_BODY = "#ffeef4"; // very pale pink
+        var POYON_FEET = "#ffe9a8"; // light yellow (unused while flying: feet tucked in)
+        function drawPoyon() {
+          var p = poyon;
+          var flash = p.inv > 0 && Math.floor(time * 10) % 2 === 0;
+          ctx.save();
+          ctx.translate(p.x, p.y + Math.sin(time * 2.2) * 4);
+          ctx.scale(1 + p.squash, 1 - p.squash);
+          if (flash) ctx.globalAlpha = 0.35;
+          // body (feet tucked inside while flying, per the design)
+          ctx.fillStyle = POYON_BODY;
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // cheeks
+          ctx.fillStyle = "rgba(255,150,160,0.65)";
+          ctx.beginPath(); ctx.arc(-15, 6, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(15, 6, 6, 0, Math.PI * 2); ctx.fill();
+          // eyes
+          ctx.fillStyle = "#2e4a57";
+          if (p.blink) {
+            ctx.fillRect(-13, -3, 8, 2.4); ctx.fillRect(6, -3, 8, 2.4);
+          } else {
+            ctx.beginPath(); ctx.arc(-9, -3, 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(10, -3, 3.2, 0, Math.PI * 2); ctx.fill();
+          }
+          // mouth: small smile (or "o" right after a hit)
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath();
+          if (p.inv > 1.6) { ctx.arc(0, 7, 3.4, 0, Math.PI * 2); ctx.stroke(); }
+          else { ctx.arc(0, 3, 7, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke(); }
+          ctx.restore();
+        }
+        function drawEnemy(en) {
+          ctx.save();
+          ctx.translate(en.x, en.y);
+          // balloon body (sleepy "fuwamon")
+          ctx.fillStyle = en.hue;
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(0, 0, en.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // sleepy closed eyes
+          ctx.strokeStyle = "#2e4a57"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(-9, -2, 4.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          ctx.beginPath(); ctx.arc(9, -2, 4.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          // tiny mouth
+          ctx.beginPath(); ctx.arc(0, 7, 2.6, 0, Math.PI * 2); ctx.stroke();
+          // knot + string
+          ctx.fillStyle = en.hue;
+          ctx.beginPath(); ctx.moveTo(-4, en.r - 1); ctx.lineTo(4, en.r - 1); ctx.lineTo(0, en.r + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "rgba(46,74,87,0.5)"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(0, en.r + 6); ctx.quadraticCurveTo(4, en.r + 16, 0, en.r + 24); ctx.stroke();
+          // "z z" sleep marks
+          ctx.fillStyle = "rgba(46,74,87,0.55)";
+          ctx.font = "700 13px 'M PLUS Rounded 1c', sans-serif";
+          ctx.fillText("z", en.r - 2, -en.r + 2 + Math.sin(en.wob) * 2);
+          ctx.font = "700 10px 'M PLUS Rounded 1c', sans-serif";
+          ctx.fillText("z", en.r + 8, -en.r - 6 + Math.sin(en.wob + 1) * 2);
+          ctx.restore();
+        }
+        function draw() {
+          // sky
+          var g = ctx.createLinearGradient(0, 0, 0, H);
+          g.addColorStop(0, "#8fd3f4");
+          g.addColorStop(0.7, "#c9ecfa");
+          g.addColorStop(1, "#e8f9f0");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+          // sun
+          ctx.fillStyle = "#fff3b0";
+          ctx.beginPath(); ctx.arc(W - 90, 70, 34, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(255,243,176,0.35)";
+          ctx.beginPath(); ctx.arc(W - 90, 70, 48, 0, Math.PI * 2); ctx.fill();
+          // clouds
+          clouds.forEach(function (c) { drawCloud(c.x, c.y, c.s); });
+          // distant hills along the bottom
+          ctx.fillStyle = "#a9dfc0";
+          hills.forEach(function (h) {
+            ctx.beginPath();
+            ctx.ellipse(h.x + h.w / 2, H + 46, h.w / 2, 74, 0, Math.PI, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.fillStyle = "#8fd0ab";
+          ctx.fillRect(0, H - 14, W, 14);
+
+          stars.forEach(function (st) {
+            drawStar(st.x, st.y, st.r, st.spin);
+            if (st.intro) drawCallout(st.x, st.y - st.r, "取ってー！");
+          });
+          enemies.forEach(function (en) {
+            drawEnemy(en);
+            if (en.intro) drawCallout(en.x, en.y - en.r - 14, "ねむい…たま、あててー");
+          });
+          drawBoss();
+          bossBullets.forEach(drawBossBullet);
+          drawKing();
+          crows.forEach(drawCrow);
+          // soap bubble shots
+          bullets.forEach(function (b) {
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.fillStyle = "rgba(190,235,255,0.5)";
+            ctx.strokeStyle = "rgba(90,170,220,0.9)"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            ctx.beginPath(); ctx.arc(-3, -3, 2.6, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          });
+          particles.forEach(function (p) {
+            ctx.globalAlpha = Math.max(0, p.life / p.max);
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          });
+          drawPoyon();
+        }
+
+        /* ---------------- loop ---------------- */
+        function loop(ts) {
+          if (state !== "playing") return;
+          if (!lastTs) lastTs = ts;
+          var dt = Math.min(0.05, (ts - lastTs) / 1000);
+          lastTs = ts;
+          update(dt);
+          draw();
+          if (state === "playing") rafId = requestAnimationFrame(loop);
+        }
+
+        /* ---------------- flow ---------------- */
+        function showOverlay(emoji, title, text, btn) {
+          ovEmoji.textContent = emoji;
+          ovTitle.textContent = title;
+          ovText.textContent = text;
+          startBtn.textContent = btn;
+          overlay.hidden = false;
+        }
+        function startGame() {
+          reset();
+          state = "playing";
+          overlay.hidden = true;
+          quitBtn.hidden = false;
+          lastTs = 0;
+          cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(loop);
+          say("ドラッグで うごけるよ〜。ついてきて！", false, 2600);
+          beep(523, 0.1, "triangle", 0.06);
+          setTimeout(function () { beep(784, 0.12, "triangle", 0.06); }, 110);
+        }
+        function clearGame() {
+          state = "clear";
+          quitBtn.hidden = true;
+          say(CLEAR_LINES, false, 3000);
+          beep(523, 0.12, "triangle", 0.07);
+          setTimeout(function () { beep(659, 0.12, "triangle", 0.07); }, 130);
+          setTimeout(function () { beep(784, 0.2, "triangle", 0.07); }, 260);
+          burst(poyon.x + 40, poyon.y, "#ffd94d", 22);
+          draw();
+          // Afterglow, part two: don't slam the clear card up right
+          // away. Keep the sky drifting for a moment — clouds slide,
+          // sparkles float, king and poyon bob side by side — and
+          // only then fade the clear screen in (see the overlayIn
+          // animation in the CSS).
+          var started = null;
+          function drift(ts) {
+            if (!started) started = ts;
+            var elapsed = (ts - started) / 1000;
+            var dt = 0.016;
+            time += dt;
+            if (king) king.t += dt;
+            clouds.forEach(function (c) { c.x -= c.v * dt; if (c.x < -120) { c.x = W + 60; } });
+            particles.forEach(function (p) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+            particles = particles.filter(function (p) { return p.life > 0; });
+            if (Math.random() < 0.07) {
+              particles.push({ x: W * 0.25 + Math.random() * W * 0.55, y: H * 0.3 + Math.random() * H * 0.4, vx: -6, vy: -12 - Math.random() * 12, life: 1.4, max: 1.4, color: "#ffd94d", r: 2.5 + Math.random() * 2.5 });
+            }
+            draw();
+            if (elapsed < 1.9 && state === "clear") {
+              requestAnimationFrame(drift);
+            } else if (state === "clear") {
+              showOverlay("🎉", "クリア！キングふわもん、救出成功！",
+                "カラスを全部追っ払って、キングふわもんを助けたね。そのあと、キングと並んでしばらくふわふわ空をながめてたよ。「飴ちゃん3つ」の約束は、たぶん本当。ほし " + score + " こ、わりと倒した＆追っ払った " + pops + " 件。もう一回飛んでもいいし、休んでもいいよ。",
+                "もう一回のんびり飛ぶ");
+            }
+          }
+          requestAnimationFrame(drift);
+        }
+        function restGame() {
+          state = "rest";
+          quitBtn.hidden = true;
+          draw();
+          showOverlay("💤", "ちょっと休憩しよ",
+            "たいりょく切れちゃったけど、ドンマイ。ほし " + score + " こ集めたのは消えないよ（気持ちの上で）。気が向いたら続きからどうぞ。",
+            "元気になって再出発");
+        }
+        /* Debug: jump straight into the King Fuwamon crow-rescue fight.
+           Same reset as a normal start, but the distance is set to the
+           goal (so the HUD reads 700/700 and no mid-boss spawns) and the
+           king is spawned immediately. */
+        function startKingDebug() {
+          reset();
+          dist = GOAL;
+          bossDone = true;
+          updateHud();
+          state = "playing";
+          overlay.hidden = true;
+          quitBtn.hidden = false;
+          lastTs = 0;
+          cancelAnimationFrame(rafId);
+          spawnKing();
+          rafId = requestAnimationFrame(loop);
+        }
+        /* Quit mid-game: stop the loop and go back to the start
+           screen, same as the "⏹ やめる" button in the other games. */
+        function quitGame() {
+          if (state !== "playing") return;
+          state = "ready";
+          cancelAnimationFrame(rafId);
+          dragging = false;
+          quitBtn.hidden = true;
+          reset();
+          draw();
+          showOverlay("🫧", "ぽよん、出発のじゅんび",
+            "ぽよん「いくよ〜。あとは、みんなが教えてくれるよ」",
+            "スタート");
+        }
+        startBtn.addEventListener("click", startGame);
+        debugKingBtn.addEventListener("click", startKingDebug);
+        quitBtn.addEventListener("click", quitGame);
+
+        // idle backdrop behind the start overlay
+        reset();
+        draw();
+      })();
+    </script>
+  </body>
+</html>

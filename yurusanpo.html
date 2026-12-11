@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ぽよんのゆるさんぽ</title>
+<style>
+  :root{
+    --ink:#3a2e2a; --paper:#fff8ea; --card:#ffffff; --accent:#ff9d5c; --accent2:#7ec8a9;
+    --danger:#b03a4b; --line:#e8dcc8; --muted:#8a7a6d;
+    --bg:#fdf3dd; --stage-border:#e8dcc8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ink:#f0e6da; --paper:#17131f; --card:#221c2e; --accent:#ff9d5c; --accent2:#7ec8a9;
+      --danger:#e0687c; --line:#3a3049; --muted:#a99bb5; --bg:#100d18; --stage-border:#3a3049; }
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{ min-height:44px; font-family:inherit; cursor:pointer; }
+  .wrap{ max-width:880px; margin:0 auto; padding:14px 14px 28px; }
+  .topbar{ display:flex; align-items:center; gap:8px; flex-wrap:nowrap; margin-bottom:10px; }
+  .stat{
+    background:var(--card); border:2px solid var(--line); border-radius:999px;
+    padding:6px 14px; font-weight:800; font-size:1rem; min-height:40px; display:flex; align-items:center; gap:6px;
+    white-space:nowrap; min-width:0;
+  }
+  .stat small{ color:var(--muted); font-weight:700; }
+  .stat.corrupt{ color:var(--danger); border-color:var(--danger); }
+  .spacer{ flex:1; }
+  .iconbtn{
+    background:var(--card); border:2px solid var(--line); border-radius:999px;
+    padding:6px 16px; font-weight:800; font-size:.95rem; color:var(--ink);
+    white-space:nowrap; flex:0 0 auto;
+  }
+  /* fixed width so the on/off label swap never resizes the bar */
+  #soundBtn{ min-width:7.4em; text-align:center; }
+  /* ===== stage ===== */
+  .stage{
+    position:relative; width:100%; aspect-ratio:16/10; max-height:74vh;
+    border-radius:18px; overflow:hidden; border:3px solid var(--stage-border);
+    background:#bfe8ff; touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .vignette{ position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .8s;
+    background:radial-gradient(ellipse at center, transparent 52%, rgba(5,0,10,.55) 100%); }
+  .grain{ position:absolute; inset:0; pointer-events:none; opacity:0; mix-blend-mode:overlay;
+    background-image:repeating-linear-gradient(0deg, rgba(255,255,255,.16) 0 1px, transparent 1px 3px); }
+  /* speech bubbles (HTML so they never clip off-stage) */
+  .bubble{
+    position:absolute; max-width:62%; padding:7px 12px; border-radius:14px;
+    background:#fff; color:#33272a; border:2.5px solid #33272a;
+    font-weight:800; font-size:.92rem; line-height:1.35;
+    opacity:0; transform:translate(-50%,0) scale(.9); transition:opacity .18s, transform .18s;
+    pointer-events:none; z-index:6; text-align:center;
+  }
+  .bubble.show{ opacity:1; transform:translate(-50%,0) scale(1); }
+  .bubble::after{
+    content:""; position:absolute; left:50%; bottom:-9px; transform:translateX(-50%);
+    border:5px solid transparent; border-top:7px solid #33272a; border-bottom:none;
+  }
+  .bubble.dark{ background:#17101f; color:#f3d9de; border-color:#f3d9de; }
+  .bubble.dark::after{ border-top-color:#f3d9de; }
+  .bubble .who{ display:block; font-size:.68rem; color:#a06a76; letter-spacing:.04em; }
+  .bubble.dark .who{ color:#c98a97; }
+  /* blackout + big text */
+  .blackout{ position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .25s; z-index:8;
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; padding:20px; text-align:center; }
+  .blackout.on{ opacity:1; pointer-events:auto; }
+  .blackout .bigline{ color:#e8e2da; font-size:clamp(1.05rem,4.5vw,1.7rem); font-weight:800; line-height:1.7; white-space:pre-line; }
+  .blackout .bigline .red{ color:#e04b5e; }
+  .scareface{ font-size:clamp(4rem,18vw,8rem); line-height:1; filter:grayscale(.2); display:none; }
+  .blackout.scare .scareface{ display:block; animation:shake .07s infinite; }
+  @keyframes shake{ 0%{transform:translate(0,0)} 25%{transform:translate(-5px,3px)} 50%{transform:translate(4px,-4px)} 75%{transform:translate(-3px,-3px)} 100%{transform:translate(5px,4px)} }
+  /* overlays (start / end) */
+  .overlay{ position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; padding:20px; text-align:center; background:linear-gradient(180deg, rgba(255,246,220,.94), rgba(255,232,200,.96)); color:#3a2e2a; }
+  @media (prefers-color-scheme: dark){ .overlay{ background:linear-gradient(180deg, rgba(23,17,34,.95), rgba(15,11,24,.97)); color:#f0e6da; } }
+  .overlay.hidden{ display:none; }
+  .overlay h1{ font-size:clamp(1.7rem,6.5vw,2.7rem); margin:0; line-height:1.25; }
+  .overlay h1 .glitchy{ color:var(--danger); }
+  .overlay p{ margin:0; font-size:clamp(.92rem,3.4vw,1.05rem); line-height:1.7; font-weight:600; }
+  .overlay .face{ font-size:clamp(3rem,12vw,4.6rem); line-height:1; }
+  .bigbtn{
+    background:var(--accent); color:#fff; border:none; border-radius:999px;
+    padding:12px 30px; font-size:1.12rem; font-weight:900; box-shadow:0 4px 0 rgba(0,0,0,.18);
+  }
+  .bigbtn:active{ transform:translateY(2px); box-shadow:none; }
+  .bigbtn.darkbtn{ background:#241a30; border:2px solid #6b5570; }
+  .debugrow{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:4px; }
+  .debugbtn{ background:transparent; border:2px dashed var(--muted); color:var(--muted); border-radius:999px; padding:6px 14px; font-size:.8rem; font-weight:700; min-height:38px; }
+  .choiceRow{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  /* controls under stage */
+  .controls{ display:flex; gap:10px; align-items:stretch; margin-top:12px; flex-wrap:wrap; }
+  .progressbox{ flex:1 1 auto; width:100%; background:var(--card); border:2px solid var(--line); border-radius:16px; padding:10px 14px; }
+  .progressbox .lbl{ font-size:.8rem; font-weight:800; color:var(--muted); display:flex; justify-content:space-between; }
+  .bar{ height:12px; border-radius:999px; background:var(--line); margin-top:6px; overflow:hidden; }
+  .bar > div{ height:100%; width:0%; background:linear-gradient(90deg, #ffd76e, var(--accent)); transition:width .2s; }
+  .bar.night > div{ background:linear-gradient(90deg, #4a3a6e, var(--danger)); }
+  .note{ margin-top:12px; color:var(--muted); font-size:.85rem; line-height:1.7; font-weight:600; text-align:center; }
+  /* compact overlays so everything fits the shorter stage on narrow screens */
+  @media (max-width:600px){
+    .overlay{ gap:6px; padding:10px 12px; overflow-y:auto; }
+    .overlay .face{ font-size:1.8rem; }
+    .overlay h1{ font-size:1.3rem; }
+    .overlay h1 br{ display:none; }
+    .overlay p{ font-size:.78rem; line-height:1.5; }
+    .overlay .bigbtn{ padding:8px 22px; font-size:1rem; }
+    .bubble{ font-size:.8rem; max-width:56%; }
+    .topbar{ gap:5px; }
+    .topbar .stat{ padding:4px 9px; font-size:.8rem; min-height:34px; }
+    .topbar .iconbtn{ padding:4px 9px; font-size:.8rem; }
+    #soundBtn{ min-width:6.9em; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="stat" id="distStat">🚶 <span id="distNum">0</span><small>m</small></div>
+    <div class="stat">⭐ <span id="flowerNum">0</span><small>こ</small></div>
+    <div class="stat" id="timeStat">☀️ <small id="timeLbl">おひる</small></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="soundBtn" type="button">🔊 おと オン</button>
+    <button class="iconbtn" id="quitBtn" type="button">⏹ やめる</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="960" height="600"></canvas>
+    <div class="vignette" id="vignette"></div>
+    <div class="grain" id="grain"></div>
+    <div class="bubble" id="bubblePoyon"><span class="who">ぽよん</span><span class="txt"></span></div>
+    <div class="bubble" id="bubbleOther"><span class="who" id="otherWho">？？？</span><span class="txt"></span></div>
+
+    <div class="blackout" id="blackout">
+      <div class="scareface" id="scareFace">🧟</div>
+      <div class="bigline" id="bigLine"></div>
+      <div class="choiceRow" id="finaleChoices" style="display:none">
+        <button class="bigbtn" id="btnHome" type="button">🏠 いっしょに かえる</button>
+        <button class="bigbtn darkbtn" id="btnLoop" type="button">🌙 まだ あるく</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOv">
+      <div class="face" id="titleFace">⭐🚶⭐</div>
+      <h1>ぽよんの<br>ゆるさんぽ</h1>
+      <p>きょうも いい天気。いつもの おさんぽだよ。<br>⭐を あつめながら、のんびり おうちまで 600m。<br>簡単で、安全。いつも通りだよ。</p>
+      <button class="bigbtn" id="btnStart" type="button">▶ さんぽ スタート</button>
+      <div class="debugrow" id="debugRow" style="display:none">
+        <button class="debugbtn" data-jump="170" type="button">デバッグ：ゆうがたから</button>
+        <button class="debugbtn" data-jump="430" type="button">デバッグ：よるから</button>
+        <button class="debugbtn" data-jump="585" type="button">デバッグ：ラストから</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endOv">
+      <div class="face" id="endFace">🌅🏠</div>
+      <h1 id="endTitle">ただいま〜</h1>
+      <p id="endText"></p>
+      <button class="bigbtn" id="btnAgain" type="button">🔁 もういちど さんぽ</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="progressbox">
+      <div class="lbl"><span>おうちまで</span><span id="remainLbl">あと 600m</span></div>
+      <div class="bar" id="progBar"><div id="progFill"></div></div>
+    </div>
+  </div>
+
+  <p class="note">画面をタップすると あるくよ（長押しでもOK）。キー（→ / D / スペース）でも あるけるよ。⭐は ちかづくと じどうで あつまるよ。</p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var W = 960, H = 600, GROUND = 492;
+var stage = document.getElementById('stage');
+var bubbleP = document.getElementById('bubblePoyon'), bubbleO = document.getElementById('bubbleOther');
+var otherWho = document.getElementById('otherWho');
+var blackout = document.getElementById('blackout'), bigLine = document.getElementById('bigLine');
+var scareFace = document.getElementById('scareFace');
+var vignette = document.getElementById('vignette'), grain = document.getElementById('grain');
+var distNum = document.getElementById('distNum'), distStat = document.getElementById('distStat');
+var flowerNum = document.getElementById('flowerNum'), timeLbl = document.getElementById('timeLbl'), timeStat = document.getElementById('timeStat');
+var progFill = document.getElementById('progFill'), progBar = document.getElementById('progBar'), remainLbl = document.getElementById('remainLbl');
+
+var GOAL = 600, PX = 13; /* px per meter in world */
+var state = 'title'; /* title | walk | finale | scare | end */
+var dist = 0, flowers = 0, loopCount = 0, horrorBase = 0;
+var walking = false, holding = false, keyWalk = false, tapWalkUntil = -1;
+var t = 0, lastTs = 0, walkPhase = 0;
+var camShake = 0, glitchUntil = 0, corruptUntil = 0;
+var follower = null; /* second poyon */
+var finaleStep = 0, finaleTimer = 0;
+var scareDone = false;
+
+/* ---------- dialogue ----------
+   Speaker ownership:
+   - ぽよん lines -> bubbleP only, anchored to poyon
+   - ふわもん / ゾンビふわもん / うしろのぽよん lines -> bubbleO only, anchored to that entity
+   - 黒画面の文章 -> blackout bigLine only (no speaker bubble)
+-------------------------------- */
+var dlg = { poyon:null, other:null };
+function sayPoyon(text, dur){ dlg.poyon = { text:text, until: t + (dur||2.6) }; }
+function sayOther(who, text, dur, dark){ dlg.other = { who:who, text:text, until: t + (dur||2.6), dark: !!dark, x: otherX }; }
+
+/* ---------- audio ---------- */
+var AC = null, soundOn = true, nextNote = 0, noteIdx = 0, nextBeat = 0;
+/* barking dog gate (evening, ~344m-388m): sound ON = the barking blocks the way.
+   Deliberately NO hint anywhere: no sign, no label change, no line mentions the sound button. */
+var DOG_AT = 344, DOG_WALL = 362, DOG_POS = 376, DOG_END = 388;
+var dogGate = { state:'idle', whimperT:0, whimpers:0 };
+var dogBarkTimer = 0, dogBarkUntil = 0;
+var scaleNotes = [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33];
+function ensureAudio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC = null; } } if(AC && AC.state==='suspended') AC.resume(); }
+function tone(freq, dur, type, vol, detune, when){
+  if(!AC || !soundOn) return;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type||'sine'; o.frequency.value = freq; o.detune.value = detune||0;
+  var s = when||AC.currentTime;
+  g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol||0.08, s+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+  o.connect(g); g.connect(AC.destination); o.start(s); o.stop(s + dur + 0.05);
+}
+function noiseBurst(dur, vol){
+  if(!AC || !soundOn) return;
+  var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for(var i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+  var src = AC.createBufferSource(); src.buffer = buf;
+  var g = AC.createGain(); g.gain.value = vol||0.2;
+  var f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value = 900;
+  src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+}
+function barkSound(){
+  if(!AC || !soundOn) return;
+  var now = AC.currentTime;
+  tone(150, 0.13, 'square', 0.10, -150, now);
+  tone(128, 0.15, 'square', 0.10, -190, now + 0.19);
+}
+function audioTick(horror){
+  if(!AC || !soundOn || state!=='walk') return;
+  var now = AC.currentTime;
+  if(now >= nextNote){
+    var det = horror * -160 + (horror>0.55 ? (Math.random()*70-35) : 0);
+    var f = scaleNotes[noteIdx % scaleNotes.length];
+    if(horror > 0.7 && Math.random()<0.3) f *= 0.943; /* semitone slip */
+    tone(f, 0.5, horror>0.5?'triangle':'sine', 0.055, det);
+    if(horror>0.35) tone(f/2, 0.9, 'sine', 0.03, det-40);
+    noteIdx++; nextNote = now + 0.44 + horror*0.12;
+  }
+  if(horror > 0.62 && now >= nextBeat){ /* heartbeat-ish drone pulse */
+    tone(52, 0.35, 'sine', 0.16); setTimeout(function(){ tone(48,0.3,'sine',0.12); }, 180);
+    nextBeat = now + Math.max(0.75, 1.5 - horror*0.6);
+  }
+}
+var soundBtnEl = document.getElementById('soundBtn');
+function refreshSoundLabel(){
+  soundBtnEl.textContent = soundOn ? '🔊 おと オン' : '🔇 おと オフ';
+}
+soundBtnEl.addEventListener('click', function(){
+  ensureAudio();
+  soundOn = !soundOn;
+  refreshSoundLabel();
+  if(soundOn) tone(1046, 0.18, 'sine', 0.04);
+});
+
+/* ---------- world entities ---------- */
+/* flowers / eyes at fixed world distances */
+var items = [];
+for(var d=14; d<GOAL-8; d += 15 + Math.floor(Math.random()*8)){ items.push({ dist:d, got:false, blink: Math.random()*6 }); }
+/* NPC encounters placed in world */
+var npcs = [
+  { dist:95,  kind:'fuwa',   said:false, name:'ふわもん', line:'ねむい… ぽよん、おさんぽ？ いいね〜、ぼくも ねながら ついていく…' },
+  { dist:205, kind:'fuwa',   said:false, name:'ふわもん', line:'やあ ぽよん、また あえたね〜' },
+  { dist:315, kind:'fuwa',   said:false, name:'ふわもん', line:'やあ。…ぼくたち、さっきも あわなかった？' },
+  { dist:452, kind:'zombie', said:false, name:'ふわもん…？', line:'さんぽ… さんぽ…' },
+  { dist:478, kind:'zombie', said:false, name:'ふわもん…？', line:'あし… かして…' },
+  { dist:505, kind:'zombie', said:false, name:'ふわもん…？', line:'ぽよん… こっち… さんぽ…' }
+];
+var otherX = W*0.66; /* current other-speaker anchor (screen px) */
+
+/* scripted poyon beats */
+var beats = [
+  { dist:6,   done:false, fn:function(){ sayPoyon('いい天気〜！おさんぽ日和だね', 3); } },
+  { dist:40,  done:false, fn:function(){ sayPoyon('⭐あつめ、たのしいね〜。いつもの やつだね', 2.6); } },
+  { dist:150, done:false, fn:function(){ sayPoyon('あれ、すこし すずしく なってきた？', 2.8); } },
+  { dist:212, done:false, fn:function(){ sayPoyon('…また？ 気のせいかな', 2.6); } },
+  { dist:262, done:false, fn:function(){ sayPoyon('あの おうち、さっきも 見た気が…', 3); } },
+  { dist:330, done:false, fn:function(){ sayPoyon('かげ、ながくなったね。…ぼくの、だよね？', 3.2); } },
+  { dist:392, done:false, fn:function(){ sayOther('かんばん','このさき おうち →', 2.6); sayPoyon('おうちは あっち…だよね？', 2.8); } },
+  { dist:430, done:false, fn:function(){ sayPoyon('くらいね。あかり つけよっか。…あかり、ないや', 3.2); } },
+  { dist:466, done:false, fn:function(){ sayPoyon('ふわもん…？ 顔色わるいよ？ みどりだよ？', 3.2); } },
+  { dist:520, done:false, fn:function(){ follower = { lag: [] }; sayPoyon('…ねえ、いま うしろ、だれか いた？', 3); } },
+  { dist:545, done:false, fn:function(){ sayOther('うしろの ぽよん','あるこ。あるこ。', 2.6, true); } },
+  { dist:566, done:false, fn:doScare },
+  { dist:585, done:false, fn:function(){ sayPoyon('おうち、見えてきた…！ たぶん、あれ', 3); } }
+];
+function doScare(){
+  if(scareDone) return; scareDone = true;
+  state = 'scare';
+  blackout.classList.add('on','scare'); bigLine.textContent = '';
+  noiseBurst(0.5, 0.28); tone(70, 0.7, 'sawtooth', 0.12, -300);
+  setTimeout(function(){
+    blackout.classList.remove('scare');
+    bigLine.textContent = '…びっくりした？';
+    setTimeout(function(){
+      blackout.classList.remove('on'); bigLine.textContent='';
+      state = 'walk';
+      sayPoyon('ぼくも びっくりした…。なに、今の', 3.2);
+    }, 1100);
+  }, 750);
+}
+
+/* ---------- helpers ---------- */
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function lerp(a,b,k){ return a + (b-a)*k; }
+function mixc(c1,c2,k){ return [Math.round(lerp(c1[0],c2[0],k)), Math.round(lerp(c1[1],c2[1],k)), Math.round(lerp(c1[2],c2[2],k))]; }
+function css(c){ return 'rgb('+c[0]+','+c[1]+','+c[2]+')'; }
+function horror(){ var raw = clamp(horrorBase + dist/GOAL, 0, 1); return clamp(Math.pow(raw, 1.3), 0, 1); /* early game stays bright & familiar for longer */ }
+/* deterministic scenery hash */
+function hash(n){ var x = Math.sin(n*127.1)*43758.5453; return x - Math.floor(x); }
+
+var POYON_X = function(){ return W*0.30; };
+
+/* ---------- drawing ---------- */
+function draw(){
+  var h = horror();
+  /* sky stops: noon -> sunset -> dusk -> night */
+  var skyTop, skyBot;
+  if(h < 0.4){ var k=h/0.4; skyTop = mixc([110,195,245],[250,160,110],k); skyBot = mixc([200,240,255],[255,205,150],k); }
+  else if(h < 0.7){ var k2=(h-0.4)/0.3; skyTop = mixc([250,160,110],[70,55,110],k2); skyBot = mixc([255,205,150],[120,70,110],k2); }
+  else { var k3=(h-0.7)/0.3; skyTop = mixc([70,55,110],[6,6,18],k3); skyBot = mixc([120,70,110],[22,16,38],k3); }
+  var g = ctx.createLinearGradient(0,0,0,GROUND);
+  g.addColorStop(0, css(skyTop)); g.addColorStop(1, css(skyBot));
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,GROUND+2);
+
+  /* sun -> moon -> eye */
+  var sunX = lerp(120, W-140, clamp(dist/GOAL,0,1)), sunY = lerp(86, 120, h);
+  if(h < 0.72){
+    ctx.fillStyle = h<0.4 ? '#ffd94d' : (h<0.7 ? '#ff9d5c' : '#e8e4da');
+    ctx.beginPath(); ctx.arc(sunX, sunY, h<0.7?40:32, 0, 7); ctx.fill();
+    if(h>=0.55 && h<0.72){ ctx.fillStyle='rgba(70,55,110,.35)'; ctx.beginPath(); ctx.arc(sunX-12, sunY-6, 7, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(sunX+10, sunY+10, 5, 0, 7); ctx.fill(); }
+  } else {
+    /* the eye */
+    var blink = (Math.sin(t*0.7) > 0.985) ? 0.12 : 1;
+    ctx.save(); ctx.translate(sunX, sunY); ctx.scale(1, blink);
+    ctx.fillStyle = '#efe9e2'; ctx.beginPath(); ctx.ellipse(0,0,52,32,0,0,7); ctx.fill();
+    ctx.fillStyle = '#7a1020'; ctx.beginPath(); ctx.arc(0,0,17,0,7); ctx.fill();
+    ctx.fillStyle = '#0a0a0a'; ctx.beginPath();
+    var px = clamp((POYON_X()-sunX)*0.02, -6, 6);
+    ctx.arc(px, 2, 8, 0, 7); ctx.fill();
+    ctx.restore();
+    if(blink===1){ ctx.strokeStyle='rgba(224,75,94,.5)'; ctx.lineWidth=2;
+      for(var vi=0; vi<5; vi++){ ctx.beginPath(); var vx=sunX-38+vi*19; ctx.moveTo(vx, sunY+30); ctx.lineTo(vx+4, sunY+44+((vi%2)*5)); ctx.stroke(); } }
+  }
+
+  /* clouds / bats */
+  var camX = dist * PX;
+  for(var ci=0; ci<6; ci++){
+    var cx = ((ci*230 - camX*0.25) % (W+260) + (W+260)) % (W+260) - 130;
+    var cy = 52 + (ci%3)*44;
+    if(h < 0.6){
+      ctx.fillStyle = 'rgba(255,255,255,'+(0.85 - h*0.7)+')';
+      ctx.beginPath(); ctx.ellipse(cx, cy, 42, 17, 0, 0, 7); ctx.ellipse(cx+26, cy+4, 30, 13, 0, 0, 7); ctx.ellipse(cx-27, cy+5, 26, 12, 0, 0, 7); ctx.fill();
+    } else {
+      /* bat */
+      var flap = Math.sin(t*9 + ci*2)*5;
+      ctx.strokeStyle = 'rgba(10,8,20,.9)'; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(cx-16, cy+flap); ctx.quadraticCurveTo(cx-6, cy-7, cx, cy);
+      ctx.quadraticCurveTo(cx+6, cy-7, cx+16, cy+flap); ctx.stroke();
+      ctx.fillStyle='#0a0814'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+    }
+  }
+
+  /* far hills */
+  ctx.fillStyle = css(mixc([140,215,150],[16,18,34], h));
+  ctx.beginPath(); ctx.moveTo(0, GROUND);
+  for(var hx=0; hx<=W; hx+=40){ ctx.lineTo(hx, GROUND-58 - Math.sin((hx+camX*0.4)*0.008)*26 - Math.sin((hx+camX*0.4)*0.002)*14); }
+  ctx.lineTo(W, GROUND); ctx.closePath(); ctx.fill();
+
+  /* scenery: houses & trees. After dist>250 the pattern repeats EXACTLY (loop hint). */
+  var spacing = 300;
+  var baseIdx = Math.floor(camX / spacing);
+  for(var si=-1; si<5; si++){
+    var idx = baseIdx + si;
+    var effIdx = dist > 250 ? (idx % 3) : idx; /* same 3 houses forever */
+    var sx = idx*spacing - camX + 60 + hash(effIdx*3)*40;
+    var kind = Math.floor(hash(effIdx*7)*2.99); /* 0 house,1 tree,2 lamp */
+    if(kind===0) drawHouse(sx, effIdx, h);
+    else if(kind===1) drawTree(sx, effIdx, h);
+    else drawLamp(sx, h);
+  }
+
+  /* ground */
+  var gg = ctx.createLinearGradient(0,GROUND,0,H);
+  var gTop = mixc([120,205,110],[24,30,26],h), gBot = mixc([85,170,90],[10,12,14],h);
+  gg.addColorStop(0, css(gTop)); gg.addColorStop(1, css(gBot));
+  ctx.fillStyle = gg; ctx.fillRect(0, GROUND, W, H-GROUND);
+  /* path */
+  ctx.fillStyle = css(mixc([245,225,180],[52,46,58],h));
+  ctx.beginPath(); ctx.moveTo(0, GROUND+34); ctx.lineTo(W, GROUND+34); ctx.lineTo(W, GROUND+74); ctx.lineTo(0, GROUND+74); ctx.closePath(); ctx.fill();
+  /* path dashes scroll */
+  ctx.fillStyle = css(mixc([255,250,230],[90,80,100],h));
+  var dashOff = camX % 90;
+  for(var dx=-dashOff; dx<W; dx+=90) ctx.fillRect(dx, GROUND+50, 44, 6);
+
+  /* items: flowers -> eyes */
+  items.forEach(function(it){
+    if(it.got) return;
+    var ix = POYON_X() + (it.dist - dist)*PX;
+    if(ix < -40 || ix > W+40) return;
+    var iy = GROUND + 54 + Math.sin(it.dist*3.3)*16;
+    if(h < 0.55){
+      ctx.font = '24px serif'; ctx.textAlign='center';
+      ctx.fillText('⭐', ix, iy);
+      if(state==='walk' && !it.called && it.dist - dist < 16 && it.dist - dist > 0){ it.called = true; otherX = ix; sayOther('⭐','とってー！', 1.8); }
+    } else {
+      var open = Math.sin(t*1.4 + it.blink) > -0.92;
+      ctx.fillStyle = '#e9e2d8'; ctx.beginPath(); ctx.ellipse(ix, iy-8, 13, open?8:1.5, 0, 0, 7); ctx.fill();
+      if(open){ ctx.fillStyle='#5c0f1c'; ctx.beginPath(); ctx.arc(ix + clamp((POYON_X()-ix)*0.01,-3,3), iy-8, 4, 0, 7); ctx.fill(); }
+    }
+  });
+
+  /* goal house in finale range */
+  if(dist > GOAL-40){
+    var hx2 = POYON_X() + (GOAL - dist)*PX - 40;
+    drawHouseBig(hx2, h);
+  }
+
+  /* NPCs */
+  npcs.forEach(function(n){
+    var nx = POYON_X() + (n.dist - dist)*PX + 130;
+    if(nx < -80 || nx > W+80) return;
+    if(n.kind==='fuwa') drawFuwa(nx, GROUND+18, h, false, n.dist);
+    else drawFuwa(nx, GROUND+18, 1, true, n.dist);
+    if(!n.said && Math.abs(n.dist - dist) < 9){ n.said = true; otherX = nx; sayOther(n.name, n.line, 3.2, n.kind==='zombie'); if(n.kind==='zombie') noiseBurst(0.2, 0.05); }
+  });
+
+  /* the barking dog on the evening stretch — just a dog. nothing explains it. */
+  if(dist > DOG_AT-70 && dist < DOG_END+46){
+    var dogX = POYON_X() + (DOG_POS - dist)*PX;
+    if(dogX > -120 && dogX < W+120) drawDog(dogX, h);
+  }
+
+  /* sign at 392 */
+  var signX = POYON_X() + (392 - dist)*PX + 120;
+  if(signX > -80 && signX < W+80){
+    ctx.fillStyle='#7a5a3a'; ctx.fillRect(signX-4, GROUND-46, 8, 62);
+    ctx.fillStyle = h>0.5 ? '#4a3b33' : '#a4764a';
+    ctx.fillRect(signX-56, GROUND-78, 112, 36);
+    ctx.fillStyle = h>0.5 ? '#d8c9c9' : '#fff6e0'; ctx.font='bold 14px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('おうち →', signX, GROUND-62);
+    ctx.font='10px sans-serif'; ctx.fillText(h>0.5 ? '（ほんとに？）' : 'あと すこし', signX, GROUND-48);
+  }
+
+  /* follower poyon (behind) */
+  if(follower){
+    follower.lag.push({ d: dist, ph: walkPhase });
+    if(follower.lag.length > 42) follower.lag.shift();
+    var old = follower.lag[0];
+    if(old && dist - old.d > 2){
+      ctx.save(); ctx.globalAlpha = 0.55;
+      drawPoyon(POYON_X()-118, GROUND+44, old.ph, true, 1);
+      ctx.restore();
+      otherX = POYON_X()-118;
+    }
+  }
+
+  /* poyon shadow (grows wrong) */
+  var shOff = h>0.45 ? (h-0.45)*90 : 0;
+  ctx.fillStyle = 'rgba(10,5,15,'+(0.22 + h*0.25)+')';
+  ctx.beginPath(); ctx.ellipse(POYON_X()+shOff*0.5, GROUND+86, 44 + shOff*0.4, 10, 0, 0, 7); ctx.fill();
+  if(h > 0.55 && Math.sin(t*0.9) > 0.93){ /* shadow eyes blink open */
+    ctx.fillStyle = '#e04b5e';
+    ctx.beginPath(); ctx.arc(POYON_X()+shOff*0.5-12, GROUND+84, 3, 0, 7); ctx.arc(POYON_X()+shOff*0.5+12, GROUND+84, 3, 0, 7); ctx.fill();
+  }
+
+  /* poyon (trembling while the barking holds him at the wall) */
+  var trembleX = (dogGate.state==='active' && soundOn && dist >= DOG_WALL-0.6 && state==='walk') ? (Math.random()*3.4-1.7) : 0;
+  drawPoyon(POYON_X() + trembleX, GROUND+44, walkPhase, false, h);
+
+  /* darkness creep at very end */
+  if(h > 0.9){ ctx.fillStyle = 'rgba(0,0,5,'+((h-0.9)*2.2)+')'; ctx.fillRect(0,0,W,H); }
+}
+
+function drawDog(x, h){
+  var baseY = GROUND + 46;
+  var barking = t < dogBarkUntil && soundOn && dogGate.state==='active';
+  /* doghouse behind */
+  ctx.fillStyle = css(mixc([196,120,84],[40,32,48],h));
+  ctx.fillRect(x+40, baseY-50, 52, 50);
+  ctx.fillStyle = css(mixc([170,70,60],[26,20,36],h));
+  ctx.beginPath(); ctx.moveTo(x+32, baseY-48); ctx.lineTo(x+66, baseY-74); ctx.lineTo(x+100, baseY-48); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(20,12,10,.85)';
+  ctx.beginPath(); ctx.ellipse(x+66, baseY-23, 14, 15, 0, 0, 7); ctx.fill();
+  /* tail (wags fast while barking) */
+  var wag = Math.sin(t*(barking?20:7)) * 8;
+  ctx.strokeStyle = css(mixc([150,100,58],[70,56,60],h)); ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x+26, baseY-26); ctx.quadraticCurveTo(x+40, baseY-38, x+42+wag, baseY-48); ctx.stroke();
+  ctx.lineCap = 'butt';
+  /* legs */
+  ctx.fillStyle = css(mixc([150,100,58],[70,56,60],h));
+  ctx.fillRect(x-16, baseY-16, 8, 16); ctx.fillRect(x+12, baseY-16, 8, 16);
+  /* body */
+  ctx.fillStyle = css(mixc([176,124,72],[92,74,80],h));
+  ctx.beginPath(); ctx.ellipse(x+2, baseY-28, 30, 20, 0, 0, 7); ctx.fill();
+  /* head, facing left toward poyon */
+  var hy = baseY - 46 + (barking ? Math.sin(t*22)*1.5 : 0);
+  ctx.beginPath(); ctx.arc(x-24, hy, 17, 0, 7); ctx.fill();
+  /* snout + nose */
+  ctx.beginPath(); ctx.ellipse(x-38, hy+5, 9, 6.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a1c16'; ctx.beginPath(); ctx.arc(x-45, hy+3, 3.4, 0, 7); ctx.fill();
+  /* floppy ear */
+  ctx.fillStyle = css(mixc([110,72,40],[52,40,48],h));
+  ctx.beginPath(); ctx.ellipse(x-16, hy-6, 7, 12, 0.5, 0, 7); ctx.fill();
+  /* eye: calm and half-closed while everything is quiet */
+  ctx.fillStyle = '#2a1c16';
+  if(!soundOn && dogGate.state==='active'){ ctx.fillRect(x-32, hy-3, 7, 2); }
+  else { ctx.beginPath(); ctx.arc(x-29, hy-2, 2.8, 0, 7); ctx.fill(); }
+  /* collar */
+  ctx.strokeStyle = '#c23b4e'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x-35, hy+12); ctx.lineTo(x-13, hy+15); ctx.stroke();
+  /* open mouth while barking */
+  if(barking){ ctx.fillStyle = '#5c1a20'; ctx.beginPath(); ctx.ellipse(x-36, hy+11, 5, 4 + Math.sin(t*22)*1.5, 0, 0, 7); ctx.fill(); }
+  /* the bark itself, drawn on the dog — not a hint, just noise */
+  if(barking){
+    ctx.fillStyle = h > 0.6 ? '#e8d8d8' : '#4a3226';
+    ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ワン！', x-30, hy-34);
+  }
+}
+function drawHouse(x, seed, h){
+  var wall = mixc([255,244,220],[38,34,52],h), roof = mixc([232,120,90],[20,16,30],h);
+  ctx.fillStyle = css(wall); ctx.fillRect(x-46, GROUND-86, 92, 86);
+  ctx.fillStyle = css(roof); ctx.beginPath(); ctx.moveTo(x-58, GROUND-84); ctx.lineTo(x, GROUND-128); ctx.lineTo(x+58, GROUND-84); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6b4a2f'; ctx.fillRect(x-11, GROUND-44, 22, 44);
+  var lit = h > 0.45;
+  ctx.fillStyle = lit ? (Math.sin(t*2+seed)>0.6 && h>0.75 ? '#5c0f1c' : '#ffd76e') : css(mixc([170,220,240],[40,40,60],h));
+  ctx.fillRect(x-34, GROUND-66, 18, 18); ctx.fillRect(x+17, GROUND-66, 18, 18);
+  if(h>0.8 && hash(seed*13) > 0.6){ /* a silhouette in one window */
+    ctx.fillStyle='rgba(5,0,5,.85)'; ctx.beginPath(); ctx.arc(x+26, GROUND-55, 5, 0, 7); ctx.fill(); ctx.fillRect(x+22, GROUND-55, 8, 7);
+  }
+}
+function drawHouseBig(x, h){
+  ctx.fillStyle = css(mixc([255,244,220],[30,26,44],h)); ctx.fillRect(x-70, GROUND-140, 150, 140);
+  ctx.fillStyle = css(mixc([232,120,90],[14,10,24],h));
+  ctx.beginPath(); ctx.moveTo(x-86, GROUND-136); ctx.lineTo(x+5, GROUND-196); ctx.lineTo(x+96, GROUND-136); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#05030a'; ctx.fillRect(x-22, GROUND-84, 54, 84); /* open black door */
+  ctx.fillStyle = '#ffd76e'; ctx.beginPath(); ctx.arc(x+22, GROUND-44, 3.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e8e2da'; ctx.font='bold 15px sans-serif'; ctx.textAlign='center';
+  if(h>0.85) ctx.fillText('おうち', x+5, GROUND-152);
+}
+function drawTree(x, seed, h){
+  ctx.fillStyle = css(mixc([140,95,60],[30,24,30],h)); ctx.fillRect(x-6, GROUND-52, 12, 52);
+  var c = mixc([90,190,100],[14,26,22],h);
+  ctx.fillStyle = css(c);
+  ctx.beginPath(); ctx.arc(x, GROUND-86, 36, 0, 7); ctx.arc(x-26, GROUND-64, 24, 0, 7); ctx.arc(x+26, GROUND-64, 24, 0, 7); ctx.fill();
+  if(h>0.65){ ctx.fillStyle='#e8e2da'; ctx.beginPath(); ctx.arc(x-9, GROUND-88, 3, 0, 7); ctx.arc(x+9, GROUND-88, 3, 0, 7); ctx.fill(); }
+}
+function drawLamp(x, h){
+  ctx.fillStyle = css(mixc([90,90,100],[50,46,60],h)); ctx.fillRect(x-3, GROUND-96, 6, 96);
+  if(h > 0.42){
+    var flick = (hash(Math.floor(t*7)+Math.floor(x)) > 0.12) ? 1 : 0.15;
+    ctx.fillStyle = 'rgba(255,215,110,'+(0.9*flick)+')';
+    ctx.beginPath(); ctx.arc(x, GROUND-104, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,215,110,'+(0.13*flick)+')';
+    ctx.beginPath(); ctx.arc(x, GROUND-104, 30, 0, 7); ctx.fill();
+  } else {
+    ctx.fillStyle = '#cfd6da'; ctx.beginPath(); ctx.arc(x, GROUND-104, 8, 0, 7); ctx.fill();
+  }
+}
+function drawFuwa(x, baseY, h, zombie, seed){
+  var bob = Math.sin(t*1.6 + seed)*5 + (zombie ? Math.sin(t*0.9+seed)*3 : 0);
+  var y = baseY - 66 + bob;
+  var body = zombie ? [150,190,140] : mixc([255,255,255],[120,120,150], h*0.6);
+  ctx.fillStyle = css(body);
+  ctx.beginPath(); ctx.ellipse(x, y, 34, 30, zombie?0.16:0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,70,70,.5)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(x, y+30); ctx.quadraticCurveTo(x-4, y+44, x-9, y+52); ctx.stroke();
+  if(zombie){ /* stitches + patch */
+    ctx.strokeStyle='#4a5a3a'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x-18, y-16); ctx.lineTo(x+2, y-4); ctx.stroke();
+    for(var s=0;s<4;s++){ ctx.beginPath(); ctx.moveTo(x-15+s*5, y-17); ctx.lineTo(x-13+s*5, y-8); ctx.stroke(); }
+    ctx.fillStyle='#b03a4b'; ctx.fillRect(x+12, y+6, 14, 12);
+    ctx.fillStyle='#201a14';
+    ctx.beginPath(); ctx.arc(x-10, y-2, 3.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+11, y+1, 4.6, 0, 7); ctx.fill(); /* uneven eyes */
+    ctx.strokeStyle='#201a14'; ctx.beginPath(); ctx.arc(x, y+12, 7, 0.15*Math.PI, 0.7*Math.PI); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#33272a';
+    var closed = Math.sin(t*0.8+seed) > 0.94;
+    if(closed){ ctx.fillRect(x-14, y-3, 8, 2); ctx.fillRect(x+7, y-3, 8, 2); }
+    else { ctx.beginPath(); ctx.arc(x-10, y-2, 3, 0, 7); ctx.arc(x+10, y-2, 3, 0, 7); ctx.fill(); }
+    ctx.strokeStyle='#33272a'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x, y+5, 6, 0.1*Math.PI, 0.9*Math.PI); ctx.stroke();
+    ctx.fillStyle='rgba(255,150,160,.55)'; ctx.beginPath(); ctx.arc(x-19, y+5, 5, 0, 7); ctx.arc(x+19, y+5, 5, 0, 7); ctx.fill();
+    if(h > 0.3){ /* crown appears later — wait, that's king. small sprout instead */ }
+  }
+}
+function drawPoyon(x, baseY, ph, ghost, h){
+  var moving = walking && state==='walk';
+  var bounce = moving ? Math.abs(Math.sin(ph))*9 : Math.sin(t*2)*2.5;
+  var y = baseY - bounce;
+  /* feet — official design: round body, feet only, pale yellow feet */
+  ctx.fillStyle = ghost ? '#a89a7e' : '#f2d878';
+  var fOff = moving ? Math.sin(ph)*13 : 0;
+  ctx.beginPath(); ctx.ellipse(x-13+fOff, baseY+2, 10, 6, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+13-fOff, baseY+2, 10, 6, 0, 0, 7); ctx.fill();
+  /* body — very pale pink, darkening only a little as night falls */
+  var grad = ctx.createLinearGradient(x, y-92, x, y);
+  if(ghost){ grad.addColorStop(0,'#d9cdd6'); grad.addColorStop(1,'#a89aa8'); }
+  else { grad.addColorStop(0, css(mixc([255,240,246],[216,196,214], h*0.55))); grad.addColorStop(1, css(mixc([255,214,233],[168,140,162], h*0.55))); }
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.ellipse(x, y-44, 37, 44, 0, 0, 7); ctx.fill();
+  /* face */
+  var dark = h > 0.86 && !ghost && Math.sin(t*0.55) > 0.55; /* occasional hollow eyes near the end */
+  ctx.fillStyle = '#33272a';
+  if(dark){
+    ctx.beginPath(); ctx.ellipse(x-12, y-50, 5.5, 9, 0, 0, 7); ctx.ellipse(x+12, y-50, 5.5, 9, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y-30, 4, 7, 0, 0, 7); ctx.fill();
+  } else {
+    var blink = Math.sin(t*1.1) > 0.96;
+    if(blink){ ctx.fillRect(x-16, y-52, 9, 2.4); ctx.fillRect(x+8, y-52, 9, 2.4); }
+    else { ctx.beginPath(); ctx.arc(x-12, y-50, 3.6, 0, 7); ctx.arc(x+12, y-50, 3.6, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#33272a'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(x, y-40, 7, 0.15*Math.PI, 0.85*Math.PI); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,120,150,.5)';
+  ctx.beginPath(); ctx.arc(x-23, y-38, 6, 0, 7); ctx.arc(x+23, y-38, 6, 0, 7); ctx.fill();
+}
+
+/* ---------- bubbles ---------- */
+function placeBubble(el, anchorX, anchorTopY){
+  var r = stage.getBoundingClientRect();
+  var sx = anchorX / W * r.width;
+  var half = el.offsetWidth/2 + 6;
+  el.style.left = clamp(sx, half, r.width-half) + 'px';
+  el.style.top = Math.max(8, anchorTopY / H * r.height - el.offsetHeight - 14) + 'px';
+}
+function updateBubbles(){
+  if(dlg.poyon && t < dlg.poyon.until){
+    bubbleP.querySelector('.txt').textContent = dlg.poyon.text;
+    bubbleP.classList.toggle('dark', horror() > 0.8);
+    bubbleP.classList.add('show');
+    placeBubble(bubbleP, POYON_X(), GROUND - 70);
+  } else bubbleP.classList.remove('show');
+  if(dlg.other && t < dlg.other.until){
+    otherWho.textContent = dlg.other.who;
+    bubbleO.querySelector('.txt').textContent = dlg.other.text;
+    bubbleO.classList.toggle('dark', !!dlg.other.dark || horror() > 0.8);
+    bubbleO.classList.add('show');
+    /* if poyon is also speaking, stack this bubble higher so they never overlap */
+    var lift = (dlg.poyon && t < dlg.poyon.until) ? 150 : 0;
+    placeBubble(bubbleO, dlg.other.x || otherX, GROUND - 60 - lift);
+  } else bubbleO.classList.remove('show');
+}
+
+/* ---------- finale ---------- */
+var finaleLines = [
+  'ぽよんは まいにち さんぽを している。',
+  'おひさまが しずんでも、\nおうちが みつからなくても、',
+  'ずっと、ずっと、あるいている。',
+  '……実は、',
+  'ぽよんは もう、\nおうちには かえれない。',
+  'かえりみちを おしえてくれる人が\nいなくなっちゃったから。',
+  'でも きょうは、ゆびが あった。\nずっと いっしょに あるいてくれた ゆびが。',
+  'ねえ。\nきみが、その ゆびの ひとだよね？'
+];
+function startFinale(){
+  state = 'finale'; finaleStep = 0; finaleTimer = 0;
+  blackout.classList.add('on'); blackout.classList.remove('scare');
+  document.getElementById('finaleChoices').style.display = 'none';
+  bigLine.textContent = finaleLines[0];
+  noiseBurst(0.4, 0.06);
+}
+function finaleTick(dt){
+  finaleTimer += dt;
+  if(finaleTimer > 2.5){
+    finaleTimer = 0; finaleStep++;
+    if(finaleStep < finaleLines.length){
+      bigLine.innerHTML = finaleLines[finaleStep].replace('実は', '<span class="red">実は</span>');
+      if(finaleStep===3) tone(196, 1.2, 'sine', 0.1, -200);
+      if(finaleStep===4) noiseBurst(0.3, 0.08);
+    } else {
+      bigLine.textContent = 'ぽよん「じゃあ……こんどは、きみが きめて。\nぼくたち、どうする？」';
+      document.getElementById('finaleChoices').style.display = 'flex';
+    }
+  }
+}
+document.getElementById('btnHome').addEventListener('click', function(){
+  blackout.classList.remove('on');
+  document.getElementById('endOv').classList.remove('hidden');
+  document.getElementById('endText').innerHTML =
+    'ゆびに ついていったら、ほんとに おうちが あった。<br>' +
+    'ぽよんは 玄関で ふりかえって 言った。<br><br>' +
+    '「つれてかえってくれて ありがとう。<br>あしたの さんぽは、昼のうちに かえろうね。…たぶん」<br><br>' +
+    '⭐ あつめた ほし：' + flowers + 'こ　／　あるいた きょり：600m' + (loopCount>0 ? '　／　'+(loopCount+1)+'しゅうめ クリア' : '');
+  state = 'end'; tone(659,0.6,'sine',0.08); setTimeout(function(){ tone(784,0.8,'sine',0.08); },200);
+});
+document.getElementById('btnLoop').addEventListener('click', function(){
+  blackout.classList.remove('on');
+  loopCount++; horrorBase = 0.3;
+  dist = 0; follower = null; scareDone = false;
+  dogGate.state = 'idle'; dogGate.whimperT = 0; dogGate.whimpers = 0; dogBarkTimer = 0;
+  npcs.forEach(function(n){ n.said=false; });
+  beats.forEach(function(b){ b.done=false; });
+  items.forEach(function(it){ it.got=false; it.called=false; });
+  state = 'walk';
+  sayPoyon((loopCount+1)+'しゅうめも、よろしくね。…あれ、言ったっけ、これ', 3.4);
+});
+
+/* ---------- main loop ---------- */
+function frame(ts){
+  var dt = Math.min(0.05, (ts - lastTs)/1000 || 0.016); lastTs = ts; t += dt;
+  walking = (holding || keyWalk || t < tapWalkUntil) && state==='walk';
+  /* barking dog gate: while the sound is on, the barking is the wall. Nothing in the game says so. */
+  if(state==='walk'){
+    if(dogGate.state==='idle' && dist >= DOG_AT) dogGate.state = 'active';
+    if(dogGate.state==='active' && dist >= DOG_END) dogGate.state = 'cleared';
+    if(dogGate.state==='active'){
+      if(soundOn){
+        if(dist > 320){
+          dogBarkTimer += dt;
+          if(dogBarkTimer > 1.7){ dogBarkTimer = 0; dogBarkUntil = t + 0.55; barkSound(); }
+        }
+        if(walking && dist >= DOG_WALL - 0.6){
+          dogGate.whimperT += dt;
+          if(dogGate.whimperT > (dogGate.whimpers===0 ? 0.5 : 4.5)){
+            dogGate.whimperT = 0;
+            var wl = ['こ、こわい… いぬ、いる…','う、うごけない…','わんわん、こわいよ…'];
+            sayPoyon(wl[dogGate.whimpers % wl.length], 2.6);
+            dogGate.whimpers++;
+          }
+        } else dogGate.whimperT = 0;
+      } else {
+        dogBarkTimer = Math.max(dogBarkTimer, 1.2); /* barking resumes soon after the sound comes back */
+        dogGate.whimperT = 0;
+      }
+    }
+  }
+  if(walking){
+    var spd = 5.2;
+    var prevDist = dist;
+    dist += spd * dt; walkPhase += dt * 9;
+    if(dogGate.state==='active' && soundOn && prevDist <= DOG_WALL && dist > DOG_WALL) dist = DOG_WALL; /* poyon is too scared to go further */
+    if(dist >= GOAL){ dist = GOAL; startFinale(); }
+    /* collect */
+    var cheers = ['やったね〜！','いいかんじ〜','そのちょうし〜','⭐ゲットだね','すごいすごい〜'];
+    items.forEach(function(it){ if(!it.got && Math.abs(it.dist - dist) < 1.6 && horror() < 0.55){ it.got = true; flowers++; tone(1046, 0.25, 'sine', 0.05);
+      if(horror() < 0.3 && flowers % 2 === 1) sayPoyon(cheers[Math.floor(Math.random()*cheers.length)], 1.6);
+      else if(horror() >= 0.3 && horror() < 0.55 && flowers % 3 === 0) sayPoyon('…あれ、今の ⭐、ちょっと 冷たかった？', 2.4);
+    } });
+    /* beats */
+    beats.forEach(function(b){ if(!b.done && dist >= b.dist){ b.done = true; b.fn(); } });
+    /* random glitch + corruption late */
+    var h = horror();
+    if(h > 0.5 && Math.random() < dt*0.5) glitchUntil = t + 0.13;
+    if(h > 0.62 && Math.random() < dt*0.35) corruptUntil = t + 0.3;
+  }
+  if(state==='finale' && document.getElementById('finaleChoices').style.display==='none') finaleTick(dt);
+  audioTick(horror());
+
+  /* render with glitch offset */
+  ctx.save();
+  if(t < glitchUntil){ ctx.translate((Math.random()*14-7), (Math.random()*6-3)); }
+  draw();
+  ctx.restore();
+  if(t < glitchUntil){ ctx.fillStyle='rgba(224,75,94,.12)'; ctx.fillRect(0, Math.random()*H, W, 8); ctx.fillStyle='rgba(80,200,255,.10)'; ctx.fillRect(0, Math.random()*H, W, 5); }
+
+  /* HUD */
+  var hNow = horror();
+  if(t < corruptUntil){ distNum.textContent = Math.random()<0.5 ? '666' : '???'; distStat.classList.add('corrupt'); }
+  else { distNum.textContent = Math.floor(dist); distStat.classList.remove('corrupt'); }
+  flowerNum.textContent = flowers;
+  var phaseLbl = hNow<0.25 ? ['☀️','おひる'] : hNow<0.45 ? ['🌤️','ごご'] : hNow<0.65 ? ['🌇','ゆうがた'] : hNow<0.85 ? ['🌆','たそがれ'] : ['🌙','よる…？'];
+  timeStat.firstChild.textContent = phaseLbl[0] + ' '; timeLbl.textContent = phaseLbl[1];
+  progFill.style.width = (dist/GOAL*100) + '%';
+  progBar.classList.toggle('night', hNow > 0.6);
+  remainLbl.textContent = t < corruptUntil ? 'あと ???m' : ('あと ' + Math.max(0, Math.ceil(GOAL - dist)) + 'm');
+  vignette.style.opacity = hNow > 0.35 ? (hNow-0.35)*1.4 : 0;
+  grain.style.opacity = hNow > 0.55 ? (hNow-0.55)*1.1 : 0;
+  if(Math.floor(t*2) !== Math.floor((t-dt)*2)) refreshSoundLabel();
+
+  updateBubbles();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- controls ---------- */
+function setHold(v){ holding = v; if(v) ensureAudio(); }
+window.addEventListener('pointerup', function(){ setHold(false); });
+window.addEventListener('pointercancel', function(){ setHold(false); });
+stage.addEventListener('pointerdown', function(e){ if(state==='walk' && !e.target.closest('button') && !e.target.closest('.overlay')){ tapWalkUntil = t + 0.38; setHold(true); } });
+window.addEventListener('keydown', function(e){ if(e.code==='ArrowRight' || e.code==='KeyD' || e.code==='Space'){ keyWalk = true; ensureAudio(); e.preventDefault(); } });
+window.addEventListener('keyup', function(e){ if(e.code==='ArrowRight' || e.code==='KeyD' || e.code==='Space') keyWalk = false; });
+
+function startGame(jump){
+  ensureAudio();
+  document.getElementById('startOv').classList.add('hidden');
+  document.getElementById('endOv').classList.add('hidden');
+  dist = jump || 0; flowers = 0; horrorBase = 0; loopCount = 0;
+  follower = null; scareDone = false;
+  dogGate.state = dist >= DOG_END ? 'cleared' : (dist >= DOG_AT ? 'active' : 'idle'); dogGate.whimperT = 0; dogGate.whimpers = 0; dogBarkTimer = 0;
+  refreshSoundLabel();
+  npcs.forEach(function(n){ n.said = n.dist < dist; });
+  beats.forEach(function(b){ b.done = b.dist < dist; });
+  items.forEach(function(it){ it.got = it.dist < dist; it.called = it.dist < dist; });
+  if(dist >= 520) follower = { lag: [] };
+  state = 'walk';
+  if(dist===0) sayPoyon('いこう！タップで あるけるよ〜', 3.2);
+  else if(dist<300) sayPoyon('ゆうがたから スタートだね。…もう すずしいね', 3);
+  else if(dist<585) sayPoyon('よるの さんぽ… なんか、わくわく… しないね', 3);
+  else sayPoyon('おうち、すぐそこ…だよね', 3);
+}
+function quitToTitle(){
+  state = 'title';
+  holding = false; keyWalk = false; walking = false; tapWalkUntil = -1;
+  dist = 0; flowers = 0; horrorBase = 0; follower = null; scareDone = false;
+  dlg.poyon = null; dlg.other = null;
+  dogGate.state = 'idle'; dogGate.whimperT = 0; dogGate.whimpers = 0; dogBarkTimer = 0;
+  blackout.classList.remove('on','scare'); bigLine.textContent = '';
+  document.getElementById('finaleChoices').style.display = 'none';
+  document.getElementById('endOv').classList.add('hidden');
+  document.getElementById('startOv').classList.remove('hidden');
+  npcs.forEach(function(n){ n.said = false; });
+  beats.forEach(function(b){ b.done = false; });
+  items.forEach(function(it){ it.got = false; it.called = false; });
+  refreshSoundLabel();
+}
+document.getElementById('quitBtn').addEventListener('click', quitToTitle);
+document.getElementById('btnStart').addEventListener('click', function(){ startGame(0); });
+/* hidden debug gate: tap the title face 5 times (not visible to players, keeps the horror unspoiled) */
+var faceTaps = 0;
+document.getElementById('titleFace').addEventListener('click', function(){
+  faceTaps++;
+  if(faceTaps >= 5) document.getElementById('debugRow').style.display = 'flex';
+});
+document.querySelectorAll('.debugbtn').forEach(function(b){
+  b.addEventListener('click', function(){ startGame(parseInt(b.getAttribute('data-jump'),10)); });
+});
+document.getElementById('btnAgain').addEventListener('click', function(){ startGame(0); });
+})();
+</script>
+</body>
+</html>
