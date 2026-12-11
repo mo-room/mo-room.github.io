@@ -189,7 +189,6 @@
   </div>
   <div class="toggle-row">
     <button id="spot-toggle" onclick="toggleSpots()">スポットを出す</button>
-    <button id="spot-toggle" onclick="togglePicture()">絵を切り替える</button>
   </div>
   <div class="shelf-window" id="shelf-window">
     <div class="shelf-title">棚のゲーム</div>
@@ -210,7 +209,10 @@
 <script>
 
   var pictureMode = 'normal';
-  try { pictureMode = localStorage.getItem('clerk-picture') || 'normal'; } catch (e) {}
+  fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/picture.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (data) { pictureMode = data; applyPicture(); } })
+    .catch(function() {});
   function applyPicture() {
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
@@ -224,18 +226,20 @@
       el.style.top = pos[1] + '%';
     });
   }
-  function togglePicture() {
-    pictureMode = pictureMode === 'mini' ? 'normal' : 'mini';
-    try { localStorage.setItem('clerk-picture', pictureMode); } catch (e) {}
+  function setPicture(mode) {
+    pictureMode = mode;
+    fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/picture.json', {
+      method: 'PUT', body: JSON.stringify(mode)
+    }).catch(function() {});
     applyPicture();
+  }
+  applyPicture();
   // 切り替えが重くならないよう、裏で先に読み込んでおく
   window.addEventListener('load', function() {
     ['room.webp', 'room-evening.webp', 'room-mini.webp', 'room-mini-evening.webp'].forEach(function(src) {
       var im = new Image(); im.src = src;
     });
   });
-  }
-  applyPicture();
   function say(text, ms) {
     var bubble = document.getElementById('bot-bubble');
     bubble.textContent = text;
@@ -326,6 +330,19 @@
     .then(function(r) { return r.json(); })
     .then(function(data) { if (data) passphrase = data; })
     .catch(function() {});
+  function pictureReply(text) {
+    if (/絵/.test(text) && /ミニチュア|模型|テーブル/.test(text)) {
+      if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
+      setPicture('mini');
+      return '絵ヲ、ミニチュア風ニイタシマシタ。';
+    }
+    if (/絵/.test(text) && /元|もと|戻|通常/.test(text)) {
+      if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
+      setPicture('normal');
+      return '絵ヲ、元ニ戻シマシタ。';
+    }
+    return null;
+  }
   function newspaperReply(text) {
     var set = text.match(/合言葉は\s*([^\s、。]+)/);
     if (set && !passphrase) {
@@ -478,7 +495,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = newspaperReply(text) || nameReply(text) || quizReply(text);
+    var reply = pictureReply(text) || newspaperReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
