@@ -180,7 +180,7 @@
     <a class="spot" style="left:44%;top:66%" href="sugoroku.html" onclick="return openGame(this.href)"></a>
     <button class="spot" style="left:14.5%;top:51%" onclick="say('オ手紙ハ、タダイマ準備中デゴザイマス')"></button>
     <button class="spot" style="left:66%;top:63%" onclick="say('釣リハ、タダイマ準備中デゴザイマス')"></button>
-    <button class="spot" style="left:45%;top:46%" onclick="say('新聞ハ、タダイマ準備中デゴザイマス')"></button>
+    <button class="spot" style="left:45%;top:55%" onclick="openNewspaper()"></button>
   </div>
   <div class="chat-log" id="chat-log"></div>
   <div class="chat-row">
@@ -281,6 +281,31 @@
     .then(function(r) { return r.json(); })
     .then(function(data) { if (data) learnedWords = data; })
     .catch(function() {});
+  // 新聞のリンク（店番に言うと貼り替えられる）
+  var newspaperUrl = null;
+  fetch(CLERK_DB + '/clerk/newspaper.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (data) newspaperUrl = data; })
+    .catch(function() {});
+  function openNewspaper() {
+    if (newspaperUrl) {
+      var w = window.open(newspaperUrl, '_blank');
+      if (!w) location.href = newspaperUrl;
+    } else {
+      say('新聞ハ、タダイマ準備中デゴザイマス');
+    }
+  }
+  function newspaperReply(text) {
+    var m = text.match(/https?:\/\/[^\s]+/);
+    if (m && /新聞/.test(text)) {
+      newspaperUrl = m[0];
+      fetch(CLERK_DB + '/clerk/newspaper.json', {
+        method: 'PUT', body: JSON.stringify(newspaperUrl)
+      }).catch(function() {});
+      return '新聞ノリンク、貼リマシタ。';
+    }
+    return null;
+  }
   function learnWords(text) {
     var found = [];
     var m = text.match(/[ァ-ヶ][ァ-ヶー]{1,7}/g) || [];
@@ -397,7 +422,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = nameReply(text) || quizReply(text);
+    var reply = newspaperReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
