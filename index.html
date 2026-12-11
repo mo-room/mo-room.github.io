@@ -138,6 +138,26 @@
   a.game small, .soon small { display: block; font-size: 12px; color: #cbb894; margin-top: 3px; }
   .soon { opacity: 0.55; }
   footer { text-align: center; font-size: 12px; color: #9a8563; margin-top: 36px; line-height: 1.9; }
+
+  .shelf-window {
+    position: fixed; left: 50%; top: 0;
+    transform: translate(-50%, -110%);
+    transition: transform 0.45s ease;
+    width: min(92vw, 430px);
+    background: #241a12;
+    border: 2px solid #5a422a; border-top: none;
+    border-radius: 0 0 16px 16px;
+    padding: 18px 16px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+    z-index: 50;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  }
+  .shelf-window.open { transform: translate(-50%, 0); }
+  .shelf-title { text-align: center; font-size: 16px; color: #f3e7d3; letter-spacing: 0.2em; }
+  .shelf-close {
+    align-self: center; background: none; border: 1px solid #5a422a;
+    color: #cbb894; border-radius: 999px; padding: 5px 22px; font-size: 13px; cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -150,7 +170,8 @@
     <div class="bubble" id="bot-bubble">いらっしゃいませ。匙加減でございます。</div>
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
     <a class="spot" style="left:53.5%;top:25%" href="clock.html" onclick="return openGame(this.href)"></a>
-    <a class="spot" style="left:51%;top:38%" href="https://muse.ai/s/poyonzhan-i-hz6xzqxd9xtxlyxl/ZanAb9mHg62K7djJATXQnQQ1mRq2Baz5qCenbrj2zIM"></a>
+    <button class="spot" style="left:51%;top:38%" onclick="toggleShelf()"></button>
+    <a class="spot" style="left:78%;top:55%" href="https://muse.ai/s/poyonzhan-i-hz6xzqxd9xtxlyxl/ZanAb9mHg62K7djJATXQnQQ1mRq2Baz5qCenbrj2zIM"></a>
     <button class="spot" style="left:34%;top:42%" onclick="say('匙加減でございます')"></button>
     <a class="spot" style="left:44%;top:66%" href="sugoroku.html" onclick="return openGame(this.href)"></a>
     <button class="spot" style="left:14.5%;top:51%" onclick="say('お手紙は、ただいま準備中でございます')"></button>
@@ -161,36 +182,19 @@
     <input id="chat-input" type="text" placeholder="店番の者に話しかける" maxlength="100">
     <button onclick="sendChat()">言う</button>
   </div>
-  <p class="hint">店の中のスポットは押せます</p>
   <div class="toggle-row">
     <button id="spot-toggle" onclick="toggleSpots()">スポットを出す</button>
   </div>
-
-
-  <h2>店内のご案内</h2>
-  <div class="shelf">
-    <a class="game" href="clock.html" onclick="return openGame(this.href)">🕰 壁の時計 ― ぽよん時計<small>だいたいの時刻を教えてくれます（ポップアップで開きます）</small></a>
-    <a class="game" href="https://muse.ai/s/poyonzhan-i-hz6xzqxd9xtxlyxl/ZanAb9mHg62K7djJATXQnQQ1mRq2Baz5qCenbrj2zIM">🔮 占いコーナー ― ぽよん占い<small>今日の匙加減を占います</small></a>
-    <a class="game" href="sugoroku.html" onclick="return openGame(this.href)">🎲 テーブル ― ぽよんすごろく<small>とにかく、眠い（ポップアップで開きます）</small></a>
-    <div class="soon">🎣 庭の池 ― ぽよん釣り<small>ただいま準備中</small></div>
-  </div>
-
-  <h2>棚のゲーム</h2>
-  <div class="shelf">
-    <a class="game" href="naoki.html" onclick="return openGame(this.href)">半ギュラ直樹<small>AIに仕事を持っていかれないよう戦う、令和の銀行員のゲーム（ポップアップで開きます）</small></a>
+  <div class="shelf-window" id="shelf-window">
+    <div class="shelf-title">棚のゲーム</div>
+    <a class="game" href="naoki.html" onclick="return openGame(this.href)">半ギュラ直樹<small>AIに仕事を持っていかれないよう戦う、令和の銀行員のゲーム</small></a>
     <a class="game" href="https://muse.ai/s/poyonohirune-vxx6xzxo0zxqrxlf/pkB1qy35-UA0xpVibDK2DP2Tmu48gqmCuE2AjCTM-zM">ぽよんおひるね<small>眺めるだけのお昼寝</small></a>
-    <a class="game" href="christmas.html" onclick="return openGame(this.href)">ぽよんのクリスマス<small>むかつくけど、もう一回。（ポップアップで開きます）</small></a>
+    <a class="game" href="christmas.html" onclick="return openGame(this.href)">ぽよんのクリスマス<small>むかつくけど、もう一回。</small></a>
+    <button class="shelf-close" onclick="toggleShelf()">閉じる</button>
   </div>
 
-  <h2>ポスト</h2>
-  <div class="shelf">
-    <div class="soon">📮 ファンレター<small>ただいま準備中。読んだ（かもしれない）</small></div>
-  </div>
 
-  <footer>
-    もるーむ商店　店主 もるん（留守）<br>
-    店番 もるんボット ― なんでも匙加減
-  </footer>
+
 </div>
 <script>
   function say(text) {
@@ -202,6 +206,10 @@
       bubble.style.opacity = '0';
     }, 10000);
   }
+
+  function toggleShelf() {
+    document.getElementById('shelf-window').classList.toggle('open');
+  }
   function openGame(url) {
     var w = window.open(url, 'poyon-game', 'width=430,height=800,menubar=no,toolbar=no,location=no,status=no');
     if (w) { w.focus(); return false; }
@@ -211,14 +219,14 @@
   var clerkRules = [
     [/こんにちは|こんばんは|おはよう|やあ|はじめまして/, 'いらっしゃいませ。もるーむ商店でございます。棚のゲームは、どれも無料でございます。'],
     [/おすすめ|オススメ|何がいい|どれがいい/, 'おすすめは匙加減でございますが、眠いときはすごろく、戦いたいときは直樹でございます。'],
-    [/全部|一覧|どんなゲーム|何がある|なにがある|品揃え|しなぞろえ/, '棚には直樹・おひるね・クリスマス、壁に時計、棚に占い、テーブルにすごろくでございます。'],
+    [/全部|一覧|どんなゲーム|何がある|なにがある|品揃え|しなぞろえ/, '棚には直樹・おひるね・クリスマス、壁に時計、灯籠に占い、テーブルにすごろくでございます。'],
     [/値段|いくら|お金|無料|タダ|ただ/, '当店のゲームは、すべて無料でございます。お気持ちは匙加減でございます。'],
     [/店主|もるんは|本体|会いたい/, '店主は、だいたい留守にしております。会えるかどうかも、匙加減でございます。'],
     [/直樹|半ギュラ|ギュラ/, '『半ギュラ直樹』でございます。AIに仕事を奪われないよう、手で払い除ける銀行員の物語でございます。ギュラれたらギュリ返す。棚にございます。'],
     [/すごろく/, '『ぽよんすごろく』でございます。とにかく、眠い。テーブルの上でございます。'],
     [/クリスマス/, '『ぽよんのクリスマス』でございます。むかつくけど、もう一回。棚にございます。'],
     [/おひるね|昼寝|ひるね/, '『ぽよんおひるね』でございます。ゲームではございません。眺めるものでございます。棚にございます。'],
-    [/占い|うらない/, '『ぽよん占い』でございます。開くたびに占いが変わることもございます。棚のほうでございます。'],
+    [/占い|うらない/, '『ぽよん占い』でございます。開くたびに占いが変わることもございます。庭の灯籠でございます。'],
     [/時計|何時|時刻/, '『ぽよん時計』でございます。だいたいの時刻を、ゆるく教えてくれます。壁にございます。'],
     [/クイズ/, '『クイズ出し逃げ』でございます。出題の者は、もう逃げました。追いかけて答える競技でございます。'],
     [/ころがり|レース/, '『ぽよんころがりレース』でございます。眠そうなふわもんと転がって競います。棚にはございませんが、店主は覚えております。'],
