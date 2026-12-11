@@ -167,15 +167,15 @@
 
   <div class="room hide-spots" id="room">
     <img src="room.webp" alt="もるーむ商店">
-    <div class="bubble" id="bot-bubble">いらっしゃいませ。匙加減でございます。</div>
+    <div class="bubble" id="bot-bubble">イラッシャイマセ。匙加減デゴザイマス。</div>
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
     <a class="spot" style="left:53.5%;top:25%" href="clock.html" onclick="return openGame(this.href)"></a>
     <button class="spot" style="left:51%;top:38%" onclick="toggleShelf()"></button>
     <a class="spot" style="left:78%;top:55%" href="fortune.html" onclick="return openGame(this.href)"></a>
-    <button class="spot" style="left:34%;top:42%" onclick="say('匙加減でございます')"></button>
+    <button class="spot" style="left:34%;top:42%" onclick="say('匙加減デゴザイマス')"></button>
     <a class="spot" style="left:44%;top:66%" href="sugoroku.html" onclick="return openGame(this.href)"></a>
-    <button class="spot" style="left:14.5%;top:51%" onclick="say('お手紙は、ただいま準備中でございます')"></button>
-    <button class="spot" style="left:66%;top:63%" onclick="say('釣りは、ただいま準備中でございます')"></button>
+    <button class="spot" style="left:14.5%;top:51%" onclick="say('オ手紙ハ、タダイマ準備中デゴザイマス')"></button>
+    <button class="spot" style="left:66%;top:63%" onclick="say('釣リハ、タダイマ準備中デゴザイマス')"></button>
   </div>
   <div class="chat-log" id="chat-log"></div>
   <div class="chat-row">
@@ -249,13 +249,13 @@
     [/？|\?|ですか|ますか/, 'それは、匙加減の問題でございます。']
   ];
   var clerkDefaults = [
-    '匙加減でございます。',
-    '匙加減でございます。',
-    '匙加減でございます。',
-    '匙加減にも、匙加減がございます。',
-    'なるほど、でございます。',
-    '本体に伝えておきます（たぶん）。',
-    'なんでも匙加減でございます。'
+    '匙加減デゴザイマス。',
+    '匙加減デゴザイマス。',
+    '匙加減デゴザイマス。',
+    '匙加減ニモ、匙加減ガゴザイマス。',
+    'ナルホド、デゴザイマス。',
+    '本体ニ伝エテオキマス（タブン）。',
+    'ナンデモ匙加減デゴザイマス。'
   ];
   function clerkReply(text) {
     for (var i = 0; i < clerkRules.length; i++) {
