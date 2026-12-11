@@ -83,6 +83,23 @@
     border-right: 8px solid #fdf6e9;
     border-left: 0;
   }
+
+  .bot .face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+  .chat-log { margin: 8px 2px 0; font-size: 13px; line-height: 1.7; color: #cbb894; max-height: 132px; overflow-y: auto; }
+  .chat-log .you { color: #f3e7d3; }
+  .chat-row { display: flex; gap: 8px; margin: 10px 2px 0; }
+  .chat-row input {
+    flex: 1; min-width: 0;
+    background: #241a10; color: #f3e7d3;
+    border: 2px solid #5a422a; border-radius: 999px;
+    padding: 9px 14px; font-size: 15px; outline: none;
+  }
+  .chat-row input::placeholder { color: #9a8563; }
+  .chat-row button {
+    background: #33241a; color: #f3e7d3;
+    border: 2px solid #5a422a; border-radius: 999px;
+    padding: 9px 18px; font-size: 15px; cursor: pointer; flex: none;
+  }
   h2 {
     font-size: 17px;
     margin: 26px 2px 10px;
@@ -127,8 +144,13 @@
   </div>
 
   <div class="bot">
-    <div class="face"></div>
+    <div class="face"><img src="bot-face.png" alt="店番の者"></div>
     <div class="bubble" id="bot-bubble">いらっしゃいませ。匙加減でございます。</div>
+  </div>
+  <div class="chat-log" id="chat-log"></div>
+  <div class="chat-row">
+    <input id="chat-input" type="text" placeholder="店番の者に話しかける" maxlength="100">
+    <button onclick="sendChat()">言う</button>
   </div>
 
   <h2>店内のご案内</h2>
@@ -165,6 +187,64 @@
     if (w) { w.focus(); return false; }
     return true;
   }
+
+  var clerkRules = [
+    [/こんにちは|こんばんは|おはよう|やあ|はじめまして/, 'いらっしゃいませ。匙加減でございます。'],
+    [/店主|もるんは|本体/, '店主は、だいたい留守にしております。'],
+    [/時計|何時|時刻/, '壁の時計が、だいたいの時刻を教えてくれます。'],
+    [/釣り|つり/, '釣りは、ただいま準備中でございます。'],
+    [/占い|うらない/, '占いコーナーは、棚のほうでございます。'],
+    [/すごろく/, 'とにかく、眠い。でございます。'],
+    [/クリスマス/, 'むかつくけど、もう一回。でございます。'],
+    [/直樹|半ギュラ|ギュラ/, 'ギュラれたらギュリ返す。でございます。'],
+    [/クイズ/, '出題の者は、もう逃げました。'],
+    [/文句|もんく/, '文句は本体の窓口で受け付けております。店番は匙加減でございます。'],
+    [/ありがとう|サンキュ|さんきゅ/, 'どういたしまして。匙加減でございます。'],
+    [/かわいい|可愛い/, 'ありがとうございます。匙加減でございます。'],
+    [/匙加減|さじかげん/, '匙加減にも、匙加減がございます。'],
+    [/名前|だれ|誰/, '店番の者でございます。'],
+    [/さようなら|ばいばい|バイバイ|またね/, 'またのお越しを。匙加減でございます。'],
+    [/ゲーム|あそ|遊/, '棚のゲームは、どれもゆるふわでございます。'],
+    [/手紙|ポスト|ファンレター/, 'お手紙は、ただいま準備中でございます。'],
+    [/眠|ねむ/, 'とにかく、眠い。でございます。'],
+    [/？|\?|ですか|ますか/, 'それは、匙加減の問題でございます。']
+  ];
+  var clerkDefaults = [
+    '匙加減でございます。',
+    '匙加減でございます。',
+    '匙加減でございます。',
+    '匙加減にも、匙加減がございます。',
+    'なるほど、でございます。',
+    '本体に伝えておきます（たぶん）。',
+    'なんでも匙加減でございます。'
+  ];
+  function clerkReply(text) {
+    for (var i = 0; i < clerkRules.length; i++) {
+      if (clerkRules[i][0].test(text)) return clerkRules[i][1];
+    }
+    return clerkDefaults[Math.floor(Math.random() * clerkDefaults.length)];
+  }
+  function sendChat() {
+    var input = document.getElementById('chat-input');
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    var log = document.getElementById('chat-log');
+    var you = document.createElement('div');
+    you.className = 'you';
+    you.textContent = 'あなた：' + text;
+    log.appendChild(you);
+    var reply = clerkReply(text);
+    say(reply);
+    var clerk = document.createElement('div');
+    clerk.textContent = '店番の者：' + reply;
+    log.appendChild(clerk);
+    while (log.children.length > 8) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  }
+  document.getElementById('chat-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') sendChat();
+  });
   function toggleSpots() {
     var room = document.getElementById('room');
     var btn = document.getElementById('spot-toggle');
