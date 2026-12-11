@@ -166,7 +166,7 @@
   <p class="sub">店主は、だいたい留守にしております</p>
 
   <div class="room hide-spots" id="room">
-    <img src="room.webp" alt="もるーむ商店">
+    <img id="room-img" src="room.webp" alt="もるーむ商店">
     <div class="bubble" id="bot-bubble">イラッシャイマセ。匙加減デゴザイマス。</div>
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
     <a class="spot" style="left:53.5%;top:25%" href="clock.html" onclick="return openGame(this.href)"></a>
@@ -196,6 +196,13 @@
 
 </div>
 <script>
+
+  (function() {
+    var h = new Date().getHours();
+    if (h >= 17 || h < 6) {
+      document.getElementById('room-img').src = 'room-evening.webp';
+    }
+  })();
   function say(text) {
     var bubble = document.getElementById('bot-bubble');
     bubble.textContent = text;
