@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ぽよん占い</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"] { min-height: 2.75rem; }
+      :root{
+        --sky-top:#dff3ff;
+        --sky-bottom:#fff6df;
+        --grass:#bfe8b0;
+        --grass-dark:#9ed68c;
+        --ink:#4a3f35;
+        --ink-soft:#8a7a68;
+        --card:#ffffff;
+        --card-line:#f0e2c8;
+        --bubble:#ffffff;
+        --bubble-line:#4a3f35;
+        --accent:#ff9eb5;
+        --accent-deep:#e96e8c;
+        --yellow:#ffd964;
+        --poyon:#ffe3ec;
+        --poyon-line:#e8a7bc;
+        --foot:#ffdf7e;
+        --btn:#ff9eb5;
+        --btn-ink:#5c2433;
+        --shadow:0 10px 30px rgba(120,90,40,.12);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --sky-top:#1d2a44;
+          --sky-bottom:#2c3550;
+          --grass:#2e4a34;
+          --grass-dark:#243c2a;
+          --ink:#f2e9dc;
+          --ink-soft:#b8ab98;
+          --card:#2a3049;
+          --card-line:#414a6b;
+          --bubble:#fff8ee;
+          --bubble-line:#fff8ee;
+          --accent:#ff9eb5;
+          --accent-deep:#ffb3c6;
+          --poyon:#ffe3ec;
+          --poyon-line:#e8a7bc;
+          --btn:#e96e8c;
+          --btn-ink:#fff5f7;
+          --shadow:0 10px 30px rgba(0,0,0,.35);
+        }
+      }
+      *{box-sizing:border-box;}
+      html,body{margin:0;padding:0;}
+      body{
+        font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+        color:var(--ink);
+        background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-bottom) 78%);
+        min-height:100svh;
+      }
+      .wrap{max-width:560px;margin:0 auto;padding:20px 16px 40px;}
+      .date-row{display:flex;justify-content:center;margin-top:4px;}
+      .date-pill{
+        background:var(--card);border:2px solid var(--card-line);color:var(--ink-soft);
+        font-weight:700;font-size:14px;letter-spacing:.04em;
+        padding:8px 18px;border-radius:999px;box-shadow:var(--shadow);
+      }
+      /* ---- scene ---- */
+      .scene{position:relative;margin-top:18px;padding-top:8px;overflow:visible;}
+      .cloud{position:absolute;background:#fff;border-radius:999px;opacity:.9;pointer-events:none;}
+      @media (prefers-color-scheme: dark){ .cloud{opacity:.14;} }
+      .cloud::before,.cloud::after{content:"";position:absolute;background:inherit;border-radius:50%;}
+      .cloud.c1{width:74px;height:24px;top:118px;left:2%;animation:drift 26s linear infinite;}
+      .cloud.c1::before{width:34px;height:34px;top:-16px;left:12px;}
+      .cloud.c1::after{width:24px;height:24px;top:-10px;left:42px;}
+      .cloud.c2{width:56px;height:19px;top:150px;right:3%;animation:drift 34s linear infinite reverse;}
+      .cloud.c2::before{width:26px;height:26px;top:-12px;left:9px;}
+      .cloud.c2::after{width:18px;height:18px;top:-7px;left:32px;}
+      @keyframes drift{0%{transform:translateX(0)}50%{transform:translateX(14px)}100%{transform:translateX(0)}}
+      .bubble{
+        position:relative;z-index:3;
+        background:var(--bubble);color:#4a3f35;
+        border:3px solid var(--bubble-line);
+        border-radius:26px;
+        padding:22px 20px 18px;
+        text-align:center;
+        box-shadow:var(--shadow);
+        animation:pop .55s cubic-bezier(.34,1.56,.64,1) both .15s;
+      }
+      @media (prefers-color-scheme: dark){ .bubble{border-color:#fff8ee;} }
+      .bubble::after{
+        content:"";position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);
+        border:9px solid transparent;border-top:14px solid var(--bubble-line);border-bottom:0;
+      }
+      .bubble::before{
+        content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);z-index:1;
+        border:7px solid transparent;border-top:11px solid var(--bubble);border-bottom:0;
+      }
+      @keyframes pop{from{opacity:0;transform:scale(.82) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+      .bubble .label{font-size:13px;font-weight:700;color:#c98aa0;letter-spacing:.14em;margin:0 0 6px;}
+      .bubble .fortune{font-size:clamp(24px,6.4vw,32px);font-weight:800;line-height:1.45;margin:0;}
+      .bubble .sub{font-size:15px;font-weight:700;color:#8a7a68;line-height:1.7;margin:10px 0 0;}
+      .poyon-zone{display:flex;flex-direction:column;align-items:center;margin-top:26px;}
+      .poyon-btn{
+        background:none;border:none;cursor:pointer;padding:6px;border-radius:50%;
+        -webkit-tap-highlight-color:transparent;
+        animation:bob 3.2s ease-in-out infinite;
+      }
+      .poyon-btn:active .poyon-svg{transform:scale(.93,1.05);}
+      .poyon-svg{display:block;transition:transform .15s ease;}
+      @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+      .poyon-btn.wiggle{animation:wiggle .5s ease;}
+      @keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}55%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}}
+      .ground{width:min(340px,86%);height:26px;margin-top:-8px;background:radial-gradient(ellipse at center,var(--grass) 0%,var(--grass) 62%,transparent 72%);border-radius:50%;}
+      .reaction{min-height:30px;margin:10px 0 0;font-size:15px;font-weight:700;color:var(--ink-soft);text-align:center;}
+      .reaction b{color:var(--accent-deep);}
+      /* ---- details ---- */
+      .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;}
+      .card{
+        background:var(--card);border:2px solid var(--card-line);border-radius:18px;
+        padding:16px 16px 14px;box-shadow:var(--shadow);
+      }
+      .card.wide{grid-column:1 / -1;}
+      .card h2{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--ink-soft);margin:0 0 8px;}
+      .card .value{font-size:19px;font-weight:800;line-height:1.5;margin:0;display:flex;align-items:center;gap:9px;}
+      .card .note{font-size:13px;color:var(--ink-soft);font-weight:700;line-height:1.6;margin:5px 0 0;}
+      .swatch{width:26px;height:26px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.08);}
+      .meters{display:flex;flex-direction:column;gap:10px;}
+      .meter-row{display:flex;align-items:center;gap:10px;}
+      .meter-row .m-label{width:64px;flex:none;font-size:14px;font-weight:800;}
+      .dots{display:flex;gap:5px;}
+      .dot{width:17px;height:17px;border-radius:50%;background:var(--card-line);}
+      .dot.on{background:var(--accent);box-shadow:inset 0 -3px 0 rgba(0,0,0,.08);}
+      .meter-row .m-word{font-size:13px;font-weight:700;color:var(--ink-soft);}
+      .actions{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:26px;}
+      .poke-btn{
+        font-family:inherit;font-size:17px;font-weight:800;cursor:pointer;
+        background:var(--btn);color:var(--btn-ink);
+        border:none;border-radius:999px;padding:14px 34px;
+        box-shadow:0 5px 0 rgba(0,0,0,.14);
+        transition:transform .1s ease, box-shadow .1s ease;
+      }
+      .poke-btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.14);}
+      .hint{font-size:13px;color:var(--ink-soft);font-weight:700;margin:0;text-align:center;}
+      .sparkle{position:absolute;color:var(--yellow);pointer-events:none;animation:twinkle 2.6s ease-in-out infinite;font-size:18px;line-height:1;}
+      .sparkle.s1{top:96px;left:12%;}
+      .sparkle.s2{top:64px;right:14%;animation-delay:.8s;font-size:14px;}
+      .sparkle.s3{top:210px;right:8%;animation-delay:1.5s;font-size:15px;}
+      @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8) rotate(0deg)}50%{opacity:1;transform:scale(1.15) rotate(20deg)}}
+      @media (prefers-reduced-motion: reduce){
+        .poyon-btn,.cloud,.bubble,.sparkle{animation:none !important;}
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="date-row"><span class="date-pill" id="datePill">きょうの うんせい</span></div>
+
+      <section class="scene" aria-label="きょうの占い">
+        <span class="sparkle s1" aria-hidden="true">✦</span>
+        <span class="sparkle s2" aria-hidden="true">✦</span>
+        <span class="sparkle s3" aria-hidden="true">✦</span>
+        <div class="cloud c1" aria-hidden="true"></div>
+        <div class="cloud c2" aria-hidden="true"></div>
+
+        <div class="bubble">
+          <p class="label">✦ きょうの うんせい ✦</p>
+          <p class="fortune" id="fortuneText">……</p>
+          <p class="sub" id="fortuneSub"></p>
+        </div>
+
+        <div class="poyon-zone">
+          <button class="poyon-btn" id="poyonBtn" type="button" aria-label="ぽよんを つつく">
+            <svg class="poyon-svg" width="172" height="158" viewBox="0 0 172 158" role="img" aria-label="ぽよん">
+              <!-- feet -->
+              <ellipse cx="58" cy="146" rx="17" ry="9" fill="#ffdf7e" stroke="#e3b94e" stroke-width="2.5"/>
+              <ellipse cx="114" cy="146" rx="17" ry="9" fill="#ffdf7e" stroke="#e3b94e" stroke-width="2.5"/>
+              <!-- body -->
+              <path d="M86 22 C 130 22 154 56 154 93 C 154 124 124 141 86 141 C 48 141 18 124 18 93 C 18 56 42 22 86 22 Z"
+                    fill="#ffe3ec" stroke="#e8a7bc" stroke-width="3"/>
+              <!-- cheeks -->
+              <ellipse cx="48" cy="102" rx="10" ry="6" fill="#ffb9cd" opacity=".8"/>
+              <ellipse cx="124" cy="102" rx="10" ry="6" fill="#ffb9cd" opacity=".8"/>
+              <!-- eyes -->
+              <g id="eyesOpen">
+                <circle cx="64" cy="84" r="5.5" fill="#4a3f35"/>
+                <circle cx="108" cy="84" r="5.5" fill="#4a3f35"/>
+                <circle cx="66" cy="82" r="1.8" fill="#fff"/>
+                <circle cx="110" cy="82" r="1.8" fill="#fff"/>
+              </g>
+              <g id="eyesClosed" style="display:none">
+                <path d="M55 84 Q64 90 73 84" fill="none" stroke="#4a3f35" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M99 84 Q108 90 117 84" fill="none" stroke="#4a3f35" stroke-width="3.5" stroke-linecap="round"/>
+              </g>
+              <!-- mouth: small へ -->
+              <path id="mouth" d="M78 106 L86 100 L94 106" fill="none" stroke="#4a3f35" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- sleep bubble -->
+              <g id="zzz" style="display:none">
+                <circle cx="140" cy="34" r="7" fill="#cfe8ff" opacity=".9"/>
+                <circle cx="152" cy="20" r="5" fill="#cfe8ff" opacity=".7"/>
+              </g>
+            </svg>
+          </button>
+          <div class="ground" aria-hidden="true"></div>
+          <p class="reaction" id="reaction">ぽよんは、こちらを みている。</p>
+        </div>
+      </section>
+
+      <section class="cards" aria-label="うんせいの くわしいやつ">
+        <div class="card">
+          <h2>ラッキーアイテム</h2>
+          <p class="value" id="luckyItem">—</p>
+          <p class="note" id="luckyItemNote"></p>
+        </div>
+        <div class="card">
+          <h2>ラッキーカラー</h2>
+          <p class="value"><span class="swatch" id="luckyColorSwatch"></span><span id="luckyColor">—</span></p>
+          <p class="note" id="luckyColorNote"></p>
+        </div>
+        <div class="card">
+          <h2>ラッキーナンバー</h2>
+          <p class="value" id="luckyNumber">—</p>
+          <p class="note" id="luckyNumberNote"></p>
+        </div>
+        <div class="card">
+          <h2>きょうの ひとこと</h2>
+          <p class="value" id="advice" style="font-size:16px;">—</p>
+        </div>
+        <div class="card wide">
+          <h2>きょうの ちょうし</h2>
+          <div class="meters" id="meters"></div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="poke-btn" id="pokeBtn" type="button">ぽよんを つつく</button>
+        <p class="hint">つついても、うんせいは かわらない。ぽよんが すこし かわる。</p>
+      </div>
+
+    </main>
+
+    <script>
+      (function(){
+        "use strict";
+
+        /* ---------- per-device seed + date: your own fortune, same all day ---------- */
+        var now = new Date();
+        var y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+        var deviceSeed = 0;
+        try {
+          var storedSeed = window.localStorage.getItem("poyon-uranai-seed");
+          if (storedSeed !== null) {
+            deviceSeed = parseInt(storedSeed, 10) >>> 0;
+          }
+          if (storedSeed === null || !isFinite(deviceSeed)) {
+            deviceSeed = Math.floor(Math.random() * 4294967296) >>> 0;
+            window.localStorage.setItem("poyon-uranai-seed", String(deviceSeed));
+          }
+        } catch (e) {
+          /* storage unavailable: fall back to a seed for this visit only */
+          if (!deviceSeed) {
+            deviceSeed = Math.floor(Math.random() * 4294967296) >>> 0;
+          }
+        }
+        var seedStr = deviceSeed + "-" + y + "-" + m + "-" + d;
+        var hash = 2166136261;
+        for (var i = 0; i < seedStr.length; i++) {
+          hash ^= seedStr.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        var seed = hash >>> 0;
+        function rnd() {
+          seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+          var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+        function pick(arr) { return arr[Math.floor(rnd() * arr.length)]; }
+        function range(min, max) { return min + Math.floor(rnd() * (max - min + 1)); }
+
+        var week = ["にちようび","げつようび","かようび","すいようび","もくようび","きんようび","どようび"];
+        document.getElementById("datePill").textContent =
+          y + "ねん " + m + "がつ " + d + "にち（" + week[now.getDay()] + "）";
+
+        var fortunes = [
+          { main:"今日は、ねむいでしょう", sub:"ねむいのは、がんばっている しょうこ…かもしれないし、ただ ねむいだけかもしれない。" },
+          { main:"今日は、ぼーっとするでしょう", sub:"ぼーっとする じかんが、いいことを つれてくる。たぶん。" },
+          { main:"今日は、おやつが おいしいでしょう", sub:"いつもの おやつが、いつもより すこしだけ おいしい。そういう日。" },
+          { main:"今日は、いい風が ふくでしょう", sub:"かぜまかせで、だいじょうぶ。ぽよんも 風に ゆれている。" },
+          { main:"今日は、のんびり できるでしょう", sub:"やることは あるけど、まあ、あとでも いいでしょう。" },
+          { main:"今日は、だれかに やさしくされるでしょう", sub:"ちいさい やさしさに、気づける日。気づかなくても、されてはいる。" },
+          { main:"今日は、うまくいくでしょう", sub:"なにが、とは言わない。なんとなく、うまくいく。" },
+          { main:"今日は、いい夢の つづきが あるでしょう", sub:"夢の つづきは、昼間に すこしだけ 見えるらしい。" },
+          { main:"今日は、ころんでも いたくないでしょう", sub:"ころぶ よていが なくても、安心は おおいほうが いい。" },
+          { main:"今日は、雲が いい形を しているでしょう", sub:"そらを 見上げる よゆうが ある日は、だいたい いい日。" },
+          { main:"今日は、すこしだけ ついているでしょう", sub:"おおきな つきでは ない。すこしだけ。それが ちょうどいい。" },
+          { main:"今日は、あったかい飲み物が しみるでしょう", sub:"しみる、というのは いいことらしい。ぽよん調べ。" },
+          { main:"今日は、まちがえても へいきでしょう", sub:"まちがいは、今日のぶんは 特別に ゆるされている。たぶん。" },
+          { main:"今日は、早く ねられるでしょう", sub:"ねるのが 早いと、あしたの ぽよん占いが 早く 見られる。そういう仕組み。" },
+          { main:"今日は、なにも 起きないでしょう", sub:"なにも 起きないのは、へいわの しょうこ。それで じゅうぶん。" },
+          { main:"今日は、ほめられることが あるでしょう", sub:"ほめられたら、てれずに ぜんぶ もらっておくといい。" },
+          { main:"今日は、足もとが かるいでしょう", sub:"かるい足で、かるい用事を、かるく すませる日。" },
+          { main:"今日は、歌が うまく聞こえるでしょう", sub:"じぶんの 歌でも、ひとの 歌でも。今日は ぜんぶ うまく聞こえる。" }
+        ];
+
+        var items = [
+          { name:"あめちゃん", note:"カバンの すみっこに あると、なお良い。" },
+          { name:"ふとん", note:"もち歩くのは 大変なので、心のなかに。" },
+          { name:"まるい石", note:"まるいと、なんとなく つよい。" },
+          { name:"あたたかい タオル", note:"顔に のせると、優勝できる。" },
+          { name:"麦茶", note:"冷たくても、ぬるくても、麦茶は麦茶。" },
+          { name:"くつした（左右そろったやつ）", note:"そろっているだけで、今日は 勝ち。" },
+          { name:"小さい メモ帳", note:"書かなくても、持っているだけで 賢そう。" },
+          { name:"お気に入りの コップ", note:"飲み物が 3割 おいしくなる（ぽよん調べ）。" },
+          { name:"ハンカチ", note:"ふく、というより、にぎる用。" },
+          { name:"シール 1枚", note:"どこに 貼るかは、今日の 自分に まかせる。" },
+          { name:"耳あて", note:"静かさは、つけ外し できる。" },
+          { name:"ポケットの ほこり", note:"もう 持っている。ラッキーである。" }
+        ];
+
+        var colors = [
+          { name:"うすいピンク", hex:"#ffd3e0", note:"ぽよんと おそろい。強い。" },
+          { name:"たまご色", hex:"#ffe08a", note:"足もとに あると、なお良い。" },
+          { name:"そら色", hex:"#a8d8f0", note:"そらと 同化して、敵に 見つからない。" },
+          { name:"若草色", hex:"#b5e39a", note:"草の 上で ごろごろ する色。" },
+          { name:"ミルク色", hex:"#fdf6ec", note:"まっしろより、すこし やさしい。" },
+          { name:"夕やけ色", hex:"#ffb27d", note:"夕方に 見ると、効果が 2倍（気分が）。" },
+          { name:"あめ色", hex:"#d9a05b", note:"なめたくなるが、がまん。" },
+          { name:"すみれ色", hex:"#c3aee6", note:"小さい 花に 見つけると ラッキー。" }
+        ];
+
+        var numberNotes = [
+          "数えるとき、その数で いったん とまると良い。",
+          "その回数だけ 深呼吸。多い場合は、とちゅうで やめて良い。",
+          "その数だけ、いいことが ある…かもしれない。数えないこと。",
+          "今日は その数が、なんとなく 目につくでしょう。"
+        ];
+
+        var advices = [
+          "急ぐ用事は、急がずに やると 早く終わる。",
+          "返事は、あしたでも いいやつが ある。",
+          "おなかが すいたら、先に 食べる。",
+          "迷ったら、まるいほうを 選ぶ。",
+          "休むのも、用事の うち。",
+          "言いかけて やめたことは、正解のことが 多い。",
+          "今日の 失敗は、あしたの ネタ。",
+          "深呼吸は、タダで できる 最強の やつ。",
+          "ちょっとだけ 片づけると、かなり 片づいた気分に なる。",
+          "ねむいときは、ねるのが いちばんの 近道。",
+          "ほめられたら、2回 思い出して いい。",
+          "わからないことは、わからないまま 置いておける。"
+        ];
+
+        var f = pick(fortunes);
+        var item = pick(items);
+        var color = pick(colors);
+        var num = range(1, 9);
+        var numNote = pick(numberNotes);
+        var advice = pick(advices);
+
+        document.getElementById("fortuneText").textContent = f.main;
+        document.getElementById("fortuneSub").textContent = f.sub;
+        document.getElementById("luckyItem").textContent = item.name;
+        document.getElementById("luckyItemNote").textContent = item.note;
+        document.getElementById("luckyColor").textContent = color.name;
+        document.getElementById("luckyColorSwatch").style.background = color.hex;
+        document.getElementById("luckyColorNote").textContent = color.note;
+        document.getElementById("luckyNumber").textContent = num + "";
+        document.getElementById("luckyNumberNote").textContent = numNote;
+        document.getElementById("advice").textContent = advice;
+
+        /* meters:ゆるさ / ねむさ / おやつ運 */
+        var meterDefs = [
+          { label:"ゆるさ", value: range(3, 5), words:["","","","ゆるい","かなり ゆるい","ゆるさ MAX"] },
+          { label:"ねむさ", value: range(2, 5), words:["","","すこし ねむい","ねむい","かなり ねむい","いつでも ねられる"] },
+          { label:"おやつ運", value: range(3, 5), words:["","","","ある","かなり ある","おやつに 困らない"] }
+        ];
+        var metersEl = document.getElementById("meters");
+        meterDefs.forEach(function(md){
+          var row = document.createElement("div");
+          row.className = "meter-row";
+          var lab = document.createElement("span");
+          lab.className = "m-label"; lab.textContent = md.label;
+          var dots = document.createElement("span");
+          dots.className = "dots";
+          dots.setAttribute("role","img");
+          dots.setAttribute("aria-label", md.label + " 5つ中 " + md.value);
+          for (var k = 0; k < 5; k++) {
+            var dot = document.createElement("span");
+            dot.className = "dot" + (k < md.value ? " on" : "");
+            dots.appendChild(dot);
+          }
+          var word = document.createElement("span");
+          word.className = "m-word"; word.textContent = md.words[md.value];
+          row.appendChild(lab); row.appendChild(dots); row.appendChild(word);
+          metersEl.appendChild(row);
+        });
+
+        /* ---------- poking poyon ---------- */
+        var reactions = [
+          "ぽよん「ぽよっ」",
+          "ぽよん「……いまの、数えてないからね」",
+          "ぽよん「つつかれると、運が ちょっと あがる気がする」",
+          "ぽよん「そこ、くすぐったい」",
+          "ぽよん「ぽよんは 占い師なので、えらいのです」",
+          "ぽよん「もう一回 つつくと、いいこと あるかも」",
+          "ぽよん「ふにっ」",
+          "ぽよん「占いの 結果は かわらないよ。念のため」",
+          "ぽよん「今日の占い、当たったら また来てね」",
+          "ぽよん「……ねむくなってきた」"
+        ];
+        var pokes = 0;
+        var reactionEl = document.getElementById("reaction");
+        var poyonBtn = document.getElementById("poyonBtn");
+        var eyesOpen = document.getElementById("eyesOpen");
+        var eyesClosed = document.getElementById("eyesClosed");
+        var zzz = document.getElementById("zzz");
+        var asleep = false;
+
+        function poke() {
+          if (asleep) {
+            reactionEl.innerHTML = "ぽよんは <b>ねてしまった</b>。占いは 終わり。……うそ、また つつくと 起きる。";
+            asleep = false;
+            eyesOpen.style.display = "";
+            eyesClosed.style.display = "none";
+            zzz.style.display = "none";
+            return;
+          }
+          pokes++;
+          poyonBtn.classList.remove("wiggle");
+          void poyonBtn.offsetWidth;
+          poyonBtn.classList.add("wiggle");
+          if (pokes >= 10) {
+            asleep = true;
+            eyesOpen.style.display = "none";
+            eyesClosed.style.display = "";
+            zzz.style.display = "";
+            reactionEl.innerHTML = "つつきすぎて、ぽよんは <b>ねてしまった</b>。Zzz…";
+            pokes = 0;
+            return;
+          }
+          var r = reactions[Math.floor(Math.random() * reactions.length)];
+          reactionEl.textContent = r;
+        }
+        poyonBtn.addEventListener("click", poke);
+        document.getElementById("pokeBtn").addEventListener("click", poke);
+      })();
+    </script>
+  </body>
+</html>
