@@ -368,7 +368,20 @@
       return null;
     }
     if (/クイズ/.test(text) && !/出し逃げ/.test(text) && quizPool.length) {
-      currentQuiz = quizPool[Math.floor(Math.random() * quizPool.length)];
+      // 新しい問題を優先（後ろから順に、出した問題は端末に覚えて飛ばす）
+      var asked = [];
+      try { asked = JSON.parse(localStorage.getItem('clerk-quiz-asked') || '[]'); } catch (e) {}
+      var pick = null;
+      for (var i = quizPool.length - 1; i >= 0; i--) {
+        if (asked.indexOf(quizPool[i].q) === -1) { pick = quizPool[i]; break; }
+      }
+      if (!pick) {
+        asked = [];
+        pick = quizPool[quizPool.length - 1];
+      }
+      asked.push(pick.q);
+      try { localStorage.setItem('clerk-quiz-asked', JSON.stringify(asked)); } catch (e) {}
+      currentQuiz = pick;
       var lines = currentQuiz.c.map(function(choice, i) {
         return (i + 1) + '. ' + choice;
       });
