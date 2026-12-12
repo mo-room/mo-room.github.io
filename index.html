@@ -453,7 +453,7 @@
     .then(function(data) { if (Array.isArray(data)) { books = data; renderBooks(); } })
     .catch(function() {});
   function bookReply(text) {
-    var m = text.match(/(?:本棚に|本は)\s+(.+?)\s+(https?:\/\/[^\s]+)/);
+    var m = text.match(/本棚[にへ]?\s+(.+?)\s+(https?:\/\/[^\s]+)/);
     if (!m) return null;
     if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
     books.push({ title: m[1], url: m[2] });
