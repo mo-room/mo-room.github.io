@@ -192,6 +192,7 @@
     <button class="spot" data-normal="14.5,51" data-mini="14.5,51" style="left:14.5%;top:51%" onclick="say('オ手紙ハ、タダイマ準備中デゴザイマス')"></button>
     <button class="spot" data-normal="66,63" data-mini="66,63" style="left:66%;top:63%" onclick="say('釣リハ、タダイマ準備中デゴザイマス')"></button>
     <button class="spot" data-normal="45,55" data-mini="45,55" style="left:45%;top:55%" onclick="openNewspaper()"></button>
+    <button class="spot" data-normal="23,36" data-mini="23,36" style="left:23%;top:36%" onclick="toggleBooks()"></button>
   </div>
   <div class="chat-log" id="chat-log"></div>
   <div class="chat-row">
@@ -212,6 +213,11 @@
     <a class="game" href="shooting.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#33415e"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#d9e2f2"/><text x="20" y="24" font-size="15" text-anchor="middle">🚀</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">ゆとりシューティング<small>ゆるく撃つ</small></span></a>
     <a class="game" href="shinimodori.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#4a3a5e"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#e6ddf2"/><text x="20" y="24" font-size="15" text-anchor="middle">🔁</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">死に戻りループ型脱出ゲーム<small>名前のとおり</small></span></a>
     <button class="shelf-close" onclick="toggleShelf()">閉じる</button>
+  </div>
+  <div class="shelf-window" id="books-window">
+    <div class="shelf-title">本棚</div>
+    <a class="game" href="#" onclick="return openZukan(event)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#3a6b4f"/><rect x="10" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="20" y="25" font-size="15" text-anchor="middle">📖</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text">図鑑<small>お預かりした一冊</small></span></a>
+    <button class="shelf-close" onclick="toggleBooks()">閉じる</button>
   </div>
 
 
@@ -269,6 +275,20 @@
     }, ms || 10000);
   }
 
+  var zukanUrl = null;
+  fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/zukan.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { zukanUrl = data; })
+    .catch(function() {});
+  function toggleBooks() {
+    document.getElementById('books-window').classList.toggle('open');
+  }
+  function openZukan(e) {
+    e.preventDefault();
+    if (zukanUrl) { window.open(zukanUrl, '_blank'); }
+    else { say('図鑑ハ、タダイマ準備中デゴザイマス。'); }
+    return false;
+  }
   function toggleShelf() {
     document.getElementById('shelf-window').classList.toggle('open');
   }
@@ -378,6 +398,16 @@
       return '絵ヲ、元ニ戻シマシタ。';
     }
     return null;
+  }
+  function zukanReply(text) {
+    var m = text.match(/図鑑[^\s]*\s*(https?:\/\/[^\s]+)/);
+    if (!m) return null;
+    if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
+    zukanUrl = m[1];
+    fetch(CLERK_DB + '/clerk/zukan.json', {
+      method: 'PUT', body: JSON.stringify(m[1])
+    }).catch(function() {});
+    return '図鑑ヲ、本棚ニ置キマシタ。';
   }
   function newspaperReply(text) {
     var set = text.match(/合言葉は\s*([^\s、。]+)/);
@@ -531,7 +561,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = pictureReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
+    var reply = pictureReply(text) || zukanReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
