@@ -642,6 +642,11 @@
     });
 
   }
+  document.getElementById('chat-input').addEventListener('focus', function() {
+    setTimeout(function() {
+      document.getElementById('room').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 300);
+  });
   document.getElementById('chat-input').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') sendChat();
   });
