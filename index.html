@@ -303,6 +303,25 @@
       }
     });
   });
+  ['shelf-window', 'books-window'].forEach(function(id) {
+    var win = document.getElementById(id);
+    var startY = null, startScroll = 0;
+    win.addEventListener('touchstart', function(e) {
+      startY = e.touches[0].clientY;
+      startScroll = win.scrollTop;
+    }, { passive: true });
+    win.addEventListener('touchmove', function(e) {
+      if (startY === null) return;
+      var dy = startY - e.touches[0].clientY; // 上フリップで正
+      var atBottom = startScroll + win.clientHeight >= win.scrollHeight - 2;
+      var noScroll = win.scrollHeight <= win.clientHeight + 2;
+      if ((atBottom || noScroll) && dy > 70) {
+        win.classList.remove('open');
+        startY = null;
+      }
+    }, { passive: true });
+    win.addEventListener('touchend', function() { startY = null; }, { passive: true });
+  });
   function toggleShelf() {
     document.getElementById('shelf-window').classList.toggle('open');
   }
