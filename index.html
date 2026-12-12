@@ -193,7 +193,7 @@
     <a class="spot" data-normal="44,66" data-mini="44,66" style="left:44%;top:66%" href="sugoroku.html" onclick="return openGame(this.href)"></a>
     <button class="spot" data-normal="14.5,51" data-mini="14.5,51" style="left:14.5%;top:51%" onclick="say('オ手紙ハ、タダイマ準備中デゴザイマス')"></button>
     <a class="spot" data-normal="66,63" data-mini="66,63" style="left:66%;top:63%" href="fishing.html" onclick="return openGame(this.href)"></a>
-    <button class="spot" data-normal="45,55" data-mini="45,55" style="left:45%;top:55%" onclick="openNewspaper()"></button>
+    <button class="spot" data-normal="45,55" data-mini="45,55" style="left:45%;top:55%" onclick="toggleNews()"></button>
     <button class="spot" data-normal="44,33" data-mini="44,33" style="left:44%;top:33%" onclick="toggleBooks()"></button>
   </div>
   <div class="chat-log" id="chat-log"></div>
@@ -221,6 +221,11 @@
     <div id="books-list"></div>
     <a class="game" href="#" onclick="return openZukan(event)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#3a6b4f"/><rect x="10" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="20" y="25" font-size="15" text-anchor="middle">📖</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text"><span id="zukan-title">発明系譜図鑑</span><small>お預かりした一冊</small></span></a>
     <button class="shelf-close" onclick="toggleBooks()">閉じる</button>
+  </div>
+  <div class="shelf-window" id="news-window">
+    <div class="shelf-title">新聞売り場</div>
+    <div id="news-list"></div>
+    <button class="shelf-close" onclick="toggleNews()">閉じる</button>
   </div>
 
 
@@ -287,6 +292,38 @@
     .then(function(r) { return r.json(); })
     .then(function(data) { zukanUrl = data; })
     .catch(function() {});
+  var newspapers = [];
+  function renderNews() {
+    var el = document.getElementById('news-list');
+    el.innerHTML = '';
+    newspapers.forEach(function(n) {
+      var a = document.createElement('a');
+      a.className = 'game';
+      a.href = n.url;
+      a.target = '_blank';
+      a.innerHTML = '<span style="font-size:26px">🗞️</span><span class="game-text"></span>';
+      a.querySelector('.game-text').textContent = n.title;
+      el.appendChild(a);
+    });
+  }
+  fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/newspapers.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (Array.isArray(data)) { newspapers = data; renderNews(); } })
+    .catch(function() {});
+  function toggleNews() {
+    document.getElementById('news-window').classList.toggle('open');
+  }
+  function newsShelfReply(text) {
+    var m = text.match(/新聞棚\s+(.+?)\s+(https?:\/\/[^\s]+)/);
+    if (!m) return null;
+    if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
+    newspapers.push({ title: m[1], url: m[2] });
+    renderNews();
+    fetch(CLERK_DB + '/clerk/newspapers.json', {
+      method: 'PUT', body: JSON.stringify(newspapers)
+    }).catch(function() {});
+    return '新聞ヲ、売リ場ニ置キマシタ。';
+  }
   function toggleBooks() {
     document.getElementById('books-window').classList.toggle('open');
   }
@@ -297,14 +334,14 @@
     return false;
   }
   document.addEventListener('click', function(e) {
-    ['shelf-window', 'books-window'].forEach(function(id) {
+    ['shelf-window', 'books-window', 'news-window'].forEach(function(id) {
       var win = document.getElementById(id);
       if (win.classList.contains('open') && !win.contains(e.target) && !e.target.classList.contains('spot')) {
         win.classList.remove('open');
       }
     });
   });
-  ['shelf-window', 'books-window'].forEach(function(id) {
+  ['shelf-window', 'books-window', 'news-window'].forEach(function(id) {
     var win = document.getElementById(id);
     var startY = null, startScroll = 0;
     win.addEventListener('touchstart', function(e) {
@@ -660,7 +697,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
+    var reply = pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
