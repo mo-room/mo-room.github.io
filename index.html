@@ -642,11 +642,22 @@
     });
 
   }
+  function alignChat() {
+    var input = document.getElementById('chat-input');
+    if (document.activeElement !== input) return;
+    if (window.innerWidth >= 600) return; // タブレットは問題ないので触らない
+    var vv = window.visualViewport;
+    var viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    var rect = input.getBoundingClientRect();
+    window.scrollBy(0, rect.bottom - viewBottom + 8);
+  }
   document.getElementById('chat-input').addEventListener('focus', function() {
-    setTimeout(function() {
-      document.getElementById('room').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }, 300);
+    setTimeout(alignChat, 300);
+    setTimeout(alignChat, 600);
   });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', alignChat);
+  }
   document.getElementById('chat-input').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') sendChat();
   });
