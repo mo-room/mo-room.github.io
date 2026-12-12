@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>もるーむ商店</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -654,6 +654,7 @@
   document.getElementById('chat-input').addEventListener('focus', function() {
     setTimeout(alignChat, 300);
     setTimeout(alignChat, 600);
+    setTimeout(alignChat, 1000);
   });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', alignChat);
