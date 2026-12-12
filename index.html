@@ -488,7 +488,22 @@
     }).catch(function() {});
     return '図鑑ヲ、本棚ニ置キマシタ。';
   }
+  var pendingNewspaper = null;
   function newspaperReply(text) {
+    if (pendingNewspaper) {
+      if (/^はい/.test(text)) {
+        newspaperUrl = pendingNewspaper;
+        pendingNewspaper = null;
+        fetch(CLERK_DB + '/clerk/newspaper.json', {
+          method: 'PUT', body: JSON.stringify(newspaperUrl)
+        }).catch(function() {});
+        return '新聞ノリンク、貼リ替エマシタ。';
+      }
+      if (/^いいえ/.test(text)) {
+        pendingNewspaper = null;
+        return '承知イタシマシタ。新聞ハ、ソノママデゴザイマス。';
+      }
+    }
     var set = text.match(/合言葉は\s*([^\s、。]+)/);
     if (set && !passphrase) {
       passphrase = set[1];
@@ -501,6 +516,10 @@
     if (m && /新聞/.test(text)) {
       if (passphrase && text.indexOf(passphrase) === -1) {
         return '合言葉ガ必要デゴザイマス。';
+      }
+      if (newspaperUrl && newspaperUrl !== m[0]) {
+        pendingNewspaper = m[0];
+        return '新聞ハ、スデニ置イテアリマス。貼リ替エマスカ？「はい」カ「いいえ」デ、オ答エクダサイ。';
       }
       newspaperUrl = m[0];
       fetch(CLERK_DB + '/clerk/newspaper.json', {
