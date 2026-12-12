@@ -150,6 +150,7 @@
     border-radius: 0 0 16px 16px;
     padding: 18px 16px 14px;
     display: flex; flex-direction: column; gap: 10px;
+    max-height: 85vh; overflow-y: auto;
     z-index: 50;
     box-shadow: 0 12px 32px rgba(0,0,0,0.5);
   }
@@ -294,6 +295,14 @@
     else { say('図鑑ハ、タダイマ準備中デゴザイマス。'); }
     return false;
   }
+  document.addEventListener('click', function(e) {
+    ['shelf-window', 'books-window'].forEach(function(id) {
+      var win = document.getElementById(id);
+      if (win.classList.contains('open') && !win.contains(e.target) && !e.target.classList.contains('spot')) {
+        win.classList.remove('open');
+      }
+    });
+  });
   function toggleShelf() {
     document.getElementById('shelf-window').classList.toggle('open');
   }
