@@ -217,7 +217,7 @@
   <div class="shelf-window" id="books-window">
     <div class="shelf-title">本棚</div>
     <div id="books-list"></div>
-    <a class="game" href="#" onclick="return openZukan(event)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#3a6b4f"/><rect x="10" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="20" y="25" font-size="15" text-anchor="middle">📖</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text">図鑑<small>お預かりした一冊</small></span></a>
+    <a class="game" href="#" onclick="return openZukan(event)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#3a6b4f"/><rect x="10" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="20" y="25" font-size="15" text-anchor="middle">📖</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text"><span id="zukan-title">図鑑</span><small>お預かりした一冊</small></span></a>
     <button class="shelf-close" onclick="toggleBooks()">閉じる</button>
   </div>
 
@@ -277,6 +277,10 @@
   }
 
   var zukanUrl = null;
+  fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/zukanTitle.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (data) document.getElementById('zukan-title').textContent = data; })
+    .catch(function() {});
   fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/zukan.json')
     .then(function(r) { return r.json(); })
     .then(function(data) { zukanUrl = data; })
@@ -428,6 +432,22 @@
     }).catch(function() {});
     renderBooks();
     return '「' + m[1] + '」ヲ、本棚ニ並ベマシタ。';
+  }
+  function zukanTitleReply(text) {
+    var m = text.match(/図鑑の名前は\s+(.+?)\s*$/);
+    if (!m) return null;
+    var title = m[1].trim();
+    if (passphrase && title.indexOf(passphrase) !== -1) {
+      title = title.replace(passphrase, '').trim();
+    } else if (passphrase) {
+      return '合言葉ガ必要デゴザイマス。';
+    }
+    if (!title) return null;
+    document.getElementById('zukan-title').textContent = title;
+    fetch(CLERK_DB + '/clerk/zukanTitle.json', {
+      method: 'PUT', body: JSON.stringify(title)
+    }).catch(function() {});
+    return '図鑑ノ名前ヲ「' + title + '」ニイタシマシタ。';
   }
   function zukanReply(text) {
     var m = text.match(/図鑑[^\s]*\s*(https?:\/\/[^\s]+)/);
@@ -591,7 +611,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = pictureReply(text) || bookReply(text) || zukanReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
+    var reply = pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
