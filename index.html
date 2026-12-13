@@ -265,6 +265,8 @@
     document.getElementById('room-img').src = src;
     var os = document.getElementById('owner-spot');
     if (os) os.style.display = ownerNow() ? '' : 'none';
+    var ci = document.getElementById('chat-input');
+    if (ci) ci.placeholder = ownerNow() ? '店主に話しかける（もるサポ中）' : '店番の者に話しかける';
     document.querySelectorAll('.spot').forEach(function(el) {
       var pos = (pictureMode === 'mini' ? el.dataset.mini : el.dataset.normal).split(',');
       el.style.left = pos[0] + '%';
@@ -770,6 +772,23 @@
     }
     return clerkDefaults[Math.floor(Math.random() * clerkDefaults.length)];
   }
+  function ownerReply(text) {
+    if (!ownerNow()) return null;
+    if (/合言葉/.test(text)) return '合言葉は、店主でも言えません( ʘ ө ʘ )';
+    if (/おすすめ/.test(text)) return 'おすすめは『半ギュラ直樹』です。店主の自信作です( ʘ ө ʘ )';
+    if (/いくら|値段|無料/.test(text)) return '全部無料です。お気持ちは匙加減で( ʘ ө ʘ )';
+    if (/クイズ/.test(text)) return 'クイズは店番君の担当です。15時半以降にどうぞ( ʘ ө ʘ )';
+    // 要望としてメモに残す
+    fetch(CLERK_DB + '/clerk/requests.json', {
+      method: 'POST', body: JSON.stringify({ text: text, at: Date.now() })
+    }).catch(function() {});
+    var lines = [
+      '承知いたしました。メモしておきます( ʘ ө ʘ )',
+      'ご要望、受け取りました。匙加減で対応いたします( ʘ ө ʘ )',
+      'なるほど。店主が考えます( ʘ ө ʘ )'
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
   function sendChat() {
     var input = document.getElementById('chat-input');
     var text = input.value.trim();
@@ -781,7 +800,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
+    var reply = ownerReply(text) || pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
@@ -789,7 +808,7 @@
     }
     say(reply, currentQuiz ? 60000 : 10000);
     var clerk = document.createElement('div');
-    clerk.textContent = '店番の者：' + reply;
+    clerk.textContent = (ownerNow() ? '店主：' : '店番の者：') + reply;
     log.appendChild(clerk);
     while (log.children.length > 8) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
