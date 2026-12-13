@@ -780,6 +780,9 @@
   }
   function ownerReply(text) {
     if (!ownerNow()) return null;
+    if (/何を売|商品|売って/.test(text)) return 'ゲームを売っております。棚に8本、全部無料です( ʘ ө ʘ )';
+    if (/新聞/.test(text)) return '新聞は新聞売り場にございます。ぬれていたら、池の近くに置いたのが悪いですね( ʘ ө ʘ )';
+    if (/魚|釣/.test(text)) return '池で釣れます。黄金の魚もおりますが、特に価値はありません( ʘ ө ʘ )';
     if (/合言葉/.test(text)) return '合言葉は、店主でも言えません( ʘ ө ʘ )';
     if (/おすすめ/.test(text)) return 'おすすめは『半ギュラ直樹』です。店主の自信作です( ʘ ө ʘ )';
     if (/いくら|値段|無料/.test(text)) return '全部無料です。お気持ちは匙加減で( ʘ ө ʘ )';
