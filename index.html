@@ -869,8 +869,33 @@
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
   }
+  var supportId = Math.random().toString(36).slice(2);
+  var supportTimer = null;
+  function supportHeartbeat() {
+    fetch(CLERK_DB + '/clerk/supportLock.json', {
+      method: 'PUT', body: JSON.stringify({ id: supportId, at: Date.now() })
+    }).catch(function() {});
+  }
   function toggleSupport() {
-    document.getElementById('support-window').classList.toggle('open');
+    var win = document.getElementById('support-window');
+    if (win.classList.contains('open')) {
+      win.classList.remove('open');
+      if (supportTimer) { clearInterval(supportTimer); supportTimer = null; }
+      fetch(CLERK_DB + '/clerk/supportLock.json', { method: 'DELETE' }).catch(function() {});
+      return;
+    }
+    fetch(CLERK_DB + '/clerk/supportLock.json')
+      .then(function(r) { return r.json(); })
+      .then(function(lock) {
+        if (lock && lock.id !== supportId && Date.now() - lock.at < 120000) {
+          say('店主ハ、タダイマ対応中デゴザイマス。少々オ待チクダサイ。', 10000);
+          return;
+        }
+        supportHeartbeat();
+        supportTimer = setInterval(supportHeartbeat, 30000);
+        win.classList.add('open');
+      })
+      .catch(function() { win.classList.add('open'); });
   }
   function sendSupport() {
     var input = document.getElementById('support-input');
