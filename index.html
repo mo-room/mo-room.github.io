@@ -180,7 +180,7 @@
         var h = new Date().getHours();
         var evening = (h >= 17 || h < 6);
         var mins = h * 60 + new Date().getMinutes();
-        var owner = (mins >= 900 && mins < 930);
+        var owner = (mins >= 720 && mins < 780);
         document.getElementById('room-img').src = owner ? 'room-owner.webp'
           : (mode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
           : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -258,7 +258,7 @@
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
     var mins = h * 60 + new Date().getMinutes();
-    var owner = (mins >= 900 && mins < 930);
+    var owner = (mins >= 720 && mins < 780);
     var src = owner ? 'room-owner.webp'
       : (pictureMode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
       : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -348,7 +348,7 @@
   function ownerNow() {
     var d = new Date();
     var mins = d.getHours() * 60 + d.getMinutes();
-    return mins >= 900 && mins < 930;
+    return mins >= 720 && mins < 780;
   }
   var ownerLines = [
     'もるサポです。店主が立っております( ʘ ө ʘ )',
