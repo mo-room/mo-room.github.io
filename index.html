@@ -181,9 +181,9 @@
         var evening = (h >= 17 || h < 6);
         var mins = h * 60 + new Date().getMinutes();
         var owner = (mins >= 720 && mins < 750);
-        document.getElementById('room-img').src = mode === 'mini'
-          ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
-          : (owner ? 'room-owner.webp' : (evening ? 'room-evening.webp' : 'room.webp'));
+        document.getElementById('room-img').src = owner ? 'room-owner.webp'
+          : (mode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
+          : (evening ? 'room-evening.webp' : 'room.webp'));
       })();
     </script>
     <div class="bubble" id="bot-bubble">イラッシャイマセ。匙加減デゴザイマス。</div>
@@ -259,9 +259,9 @@
     var evening = (h >= 17 || h < 6);
     var mins = h * 60 + new Date().getMinutes();
     var owner = (mins >= 720 && mins < 750);
-    var src = pictureMode === 'mini'
-      ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
-      : (owner ? 'room-owner.webp' : (evening ? 'room-evening.webp' : 'room.webp'));
+    var src = owner ? 'room-owner.webp'
+      : (pictureMode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
+      : (evening ? 'room-evening.webp' : 'room.webp'));
     document.getElementById('room-img').src = src;
     var os = document.getElementById('owner-spot');
     if (os) os.style.display = ownerNow() ? '' : 'none';
@@ -348,7 +348,7 @@
   function ownerNow() {
     var d = new Date();
     var mins = d.getHours() * 60 + d.getMinutes();
-    return mins >= 720 && mins < 750 && pictureMode !== 'mini';
+    return mins >= 720 && mins < 750;
   }
   var ownerLines = [
     'もるサポです。店主が立っております( ʘ ө ʘ )',
