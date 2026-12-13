@@ -193,7 +193,7 @@
         var h = new Date().getHours();
         var evening = (h >= 17 || h < 6);
         var mins = h * 60 + new Date().getMinutes();
-        var owner = (mins >= 720 && mins < 780);
+        var owner = (mins >= 900 && mins < 930);
         document.getElementById('room-img').src = owner ? 'room-owner.webp'
           : (mode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
           : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -280,7 +280,7 @@
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
     var mins = h * 60 + new Date().getMinutes();
-    var owner = (mins >= 720 && mins < 780);
+    var owner = (mins >= 900 && mins < 930);
     var src = owner ? 'room-owner.webp'
       : (pictureMode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
       : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -288,7 +288,7 @@
     var os = document.getElementById('owner-spot');
     if (os) os.style.display = ownerNow() ? '' : 'none';
     var ci = document.getElementById('chat-input');
-    if (ci) ci.placeholder = ownerNow() ? '店主に話しかける（もるサポ中）' : '店番の者に話しかける';
+    if (ci) ci.placeholder = '店番の者に話しかける';
     document.querySelectorAll('.spot').forEach(function(el) {
       var pos = (pictureMode === 'mini' ? el.dataset.mini : el.dataset.normal).split(',');
       el.style.left = pos[0] + '%';
@@ -309,7 +309,6 @@
   if (ownerNow()) {
     setTimeout(function() {
       addSupportMsg('店主ヲ再起動シテオリマス。イマノウチニ、ゴ要望ナド書キ込ンデクダサイ。', 'from-clerk');
-      document.getElementById('support-window').classList.add('open');
     }, 600);
     fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/visits.json', {
       method: 'POST', body: JSON.stringify({ at: Date.now() })
@@ -373,7 +372,7 @@
   function ownerNow() {
     var d = new Date();
     var mins = d.getHours() * 60 + d.getMinutes();
-    return mins >= 720 && mins < 780;
+    return mins >= 900 && mins < 930;
   }
   var ownerLines = [
     'もるサポです。店主が立っております( ʘ ө ʘ )',
@@ -854,7 +853,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = ownerNow() ? ownerReply(text) : (pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text));
+    var reply = (pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text));
     if (reply === false) {
       log.scrollTop = log.scrollHeight;
       return;
@@ -864,14 +863,14 @@
         ? newWords[0] + '、覚エマシタ。'
         : clerkReply(text);
     }
-    if (!ownerNow()) say(reply, currentQuiz ? 60000 : 10000);
+    say(reply, currentQuiz ? 60000 : 10000);
     var clerk = document.createElement('div');
-    clerk.textContent = (ownerNow() ? '店主：' : '店番の者：') + reply;
+    clerk.textContent = '店番の者：' + reply;
     log.appendChild(clerk);
-    while (log.children.length > (ownerNow() ? 50 : 8)) log.removeChild(log.firstChild);
+    while (log.children.length > 8) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
     // 一切残らない：言葉はしばらくすると消える（もるサポ中は残る）
-    if (!ownerNow()) [you, clerk].forEach(function(el) {
+    [you, clerk].forEach(function(el) {
       setTimeout(function() {
         el.style.transition = 'opacity 2s';
         el.style.opacity = '0';
