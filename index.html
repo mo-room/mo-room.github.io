@@ -285,6 +285,7 @@
   // 開いたままの画面でも、店主の15時〜15時半と昼夜の切り替えが反映されるよう定期的に見直す
   setInterval(applyPicture, 30000);
   if (ownerNow()) {
+    setTimeout(function() { say('店主ヲ再起動シテオリマス。'); }, 600);
     fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/visits.json', {
       method: 'POST', body: JSON.stringify({ at: Date.now() })
     }).catch(function() {});
