@@ -780,23 +780,11 @@
   }
   function ownerReply(text) {
     if (!ownerNow()) return null;
-    if (/合言葉/.test(text)) return '合言葉は、店主でも言えません( ʘ ө ʘ )';
-    if (/おすすめ/.test(text)) return 'おすすめは『半ギュラ直樹』です。店主の自信作です( ʘ ө ʘ )';
-    if (/いくら|値段|無料/.test(text)) return '全部無料です。お気持ちは匙加減で( ʘ ө ʘ )';
-    if (/クイズ/.test(text)) return 'クイズは店番君の担当です。15時半以降にどうぞ( ʘ ө ʘ )';
     // 要望としてメモに残す
     fetch(CLERK_DB + '/clerk/requests.json', {
       method: 'POST', body: JSON.stringify({ text: text, at: Date.now() })
     }).catch(function() {});
-    var lines = [
-      '承知いたしました。メモしておきます( ʘ ө ʘ )',
-      'ご要望、受け取りました。匙加減で対応いたします( ʘ ө ʘ )',
-      'なるほど。店主が考えます( ʘ ө ʘ )',
-      'それは、店番君の時給を上げる理由になりますね( ʘ ө ʘ )',
-      'だいたい留守の店主ですが、今はおります( ʘ ө ʘ )',
-      '理屈は通っております。微妙に的外れかもしれませんが( ʘ ө ʘ )'
-    ];
-    return lines[Math.floor(Math.random() * lines.length)];
+    return false;
   }
   var lastOwnerReplyAt = Date.now();
   setInterval(function() {
@@ -827,6 +815,10 @@
     log.appendChild(you);
     var newWords = learnWords(text);
     var reply = ownerReply(text) || pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
+    if (reply === false) {
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
     if (!reply) {
       reply = newWords.length
         ? newWords[0] + '、覚エマシタ。'
