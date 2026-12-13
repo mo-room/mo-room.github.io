@@ -141,6 +141,19 @@
   .soon { opacity: 0.55; }
   footer { text-align: center; font-size: 12px; color: #9a8563; margin-top: 36px; line-height: 1.9; }
 
+
+  .support-window { position: fixed; left: 50%; bottom: 0; transform: translate(-50%, 105%); width: min(430px, 96vw); max-height: 78vh; background: #fffaf0; color: #3a2f22; border: 2px solid #c9a86a; border-bottom: none; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.35); transition: transform .35s ease; z-index: 50; display: flex; flex-direction: column; overflow: hidden; }
+  .support-window.open { transform: translate(-50%, 0); }
+  .support-head { background: #8a6d3b; color: #fff8ea; padding: 10px 14px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  .support-head button { background: none; border: none; color: #fff8ea; font-size: 18px; cursor: pointer; }
+  .support-log { padding: 12px; overflow-y: auto; font-size: 14px; line-height: 1.6; min-height: 180px; }
+  .support-log .msg { margin: 6px 0; padding: 8px 11px; border-radius: 12px; max-width: 85%; clear: both; }
+  .support-log .from-owner { background: #f3e7d3; float: left; }
+  .support-log .from-you { background: #dcebd2; float: right; }
+  .support-log .from-clerk { background: #e8e2d4; float: left; font-size: 12px; color: #6b5d45; }
+  .support-row { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #e3d5b8; }
+  .support-row input { flex: 1; padding: 9px; border: 1px solid #c9a86a; border-radius: 10px; font-size: 14px; }
+  .support-row button { padding: 9px 14px; border: none; border-radius: 10px; background: #8a6d3b; color: #fff8ea; cursor: pointer; }
   .shelf-window {
     position: fixed; left: 50%; top: 0;
     transform: translate(-50%, -110%);
@@ -207,6 +220,15 @@
   </div>
   <div class="toggle-row">
     <button id="spot-toggle" onclick="toggleSpots()">スポットを出す</button>
+  </div>
+
+  <div class="support-window" id="support-window">
+    <div class="support-head"><span>もるサポ（店主が対応中）</span><button onclick="toggleSupport()">×</button></div>
+    <div class="support-log" id="support-log"></div>
+    <div class="support-row">
+      <input id="support-input" type="text" placeholder="ご要望・雑談をどうぞ" maxlength="500">
+      <button onclick="sendSupport()">送信</button>
+    </div>
   </div>
   <div class="shelf-window" id="shelf-window">
     <div class="shelf-title">棚のゲーム</div>
@@ -286,10 +308,8 @@
   setInterval(applyPicture, 30000);
   if (ownerNow()) {
     setTimeout(function() {
-      var log = document.getElementById('chat-log');
-      var el = document.createElement('div');
-      el.textContent = '店番の者：店主ヲ再起動シテオリマス。イマノウチニ、ゴ要望ナド書キ込ンデクダサイ。';
-      log.appendChild(el);
+      addSupportMsg('店主ヲ再起動シテオリマス。イマノウチニ、ゴ要望ナド書キ込ンデクダサイ。', 'from-clerk');
+      document.getElementById('support-window').classList.add('open');
     }, 600);
     fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/visits.json', {
       method: 'POST', body: JSON.stringify({ at: Date.now() })
@@ -362,9 +382,7 @@
     '合言葉は、店主でも言えません( ʘ ө ʘ )',
     '見回り中です。15時半には帰ります( ʘ ө ʘ )'
   ];
-  function pokeOwner() {
-    say(ownerLines[Math.floor(Math.random() * ownerLines.length)]);
-  }
+  function pokeOwner() { toggleSupport(); }
   function pokeClerk() {
     say(pokeLines[Math.floor(Math.random() * pokeLines.length)]);
   }
@@ -799,15 +817,32 @@
       .then(function(data) {
         if (data && data.text && data.at > lastOwnerReplyAt) {
           lastOwnerReplyAt = data.at;
-          var log = document.getElementById('chat-log');
-          var el = document.createElement('div');
-          el.textContent = '店主：' + data.text;
-          log.appendChild(el);
-          while (log.children.length > 8) log.removeChild(log.firstChild);
-          log.scrollTop = log.scrollHeight;
+          addSupportMsg(data.text, 'from-owner');
         }
       }).catch(function() {});
   }, 8000);
+  function addSupportMsg(text, cls) {
+    var log = document.getElementById('support-log');
+    if (!log) return;
+    var el = document.createElement('div');
+    el.className = 'msg ' + cls;
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+  }
+  function toggleSupport() {
+    document.getElementById('support-window').classList.toggle('open');
+  }
+  function sendSupport() {
+    var input = document.getElementById('support-input');
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    addSupportMsg(text, 'from-you');
+    fetch(CLERK_DB + '/clerk/requests.json', {
+      method: 'POST', body: JSON.stringify({ text: text, at: Date.now() })
+    }).catch(function() {});
+  }
   function sendChat() {
     var input = document.getElementById('chat-input');
     var text = input.value.trim();
@@ -819,7 +854,7 @@
     you.textContent = 'あなた：' + text;
     log.appendChild(you);
     var newWords = learnWords(text);
-    var reply = ownerReply(text) || pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text);
+    var reply = ownerNow() ? ownerReply(text) : (pictureReply(text) || bookReply(text) || zukanTitleReply(text) || zukanReply(text) || backReply(text) || newsShelfReply(text) || newspaperReply(text) || greetingReply(text) || nameReply(text) || quizReply(text));
     if (reply === false) {
       log.scrollTop = log.scrollHeight;
       return;
@@ -862,6 +897,7 @@
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', alignChat);
   }
+  document.getElementById('support-input').addEventListener('keydown', function(e) { if (e.key === 'Enter') sendSupport(); });
   document.getElementById('chat-input').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') sendChat();
   });
