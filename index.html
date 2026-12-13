@@ -806,7 +806,6 @@
       .then(function(data) {
         if (data && data.text && data.at > lastOwnerReplyAt) {
           lastOwnerReplyAt = data.at;
-          say(data.text, 20000);
           var log = document.getElementById('chat-log');
           var el = document.createElement('div');
           el.textContent = '店主：' + data.text;
@@ -833,7 +832,7 @@
         ? newWords[0] + '、覚エマシタ。'
         : clerkReply(text);
     }
-    say(reply, currentQuiz ? 60000 : 10000);
+    if (!ownerNow()) say(reply, currentQuiz ? 60000 : 10000);
     var clerk = document.createElement('div');
     clerk.textContent = (ownerNow() ? '店主：' : '店番の者：') + reply;
     log.appendChild(clerk);
