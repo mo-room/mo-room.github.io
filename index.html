@@ -169,8 +169,8 @@
     box-shadow: 0 12px 32px rgba(0,0,0,0.5);
   }
   .shelf-window.open { transform: translate(-50%, 0); }
-  .clock-window { position: fixed; left: 50%; top: 12%; transform: translate(-50%, -130%); transition: transform .4s ease; width: min(78vw, 300px); background: #241a12; border: 2px solid #5a422a; border-radius: 16px; padding: 10px; z-index: 60; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
-  .clock-window.open { transform: translate(-50%, 0); }
+  .clock-window { position: fixed; left: 50%; top: 12%; transform: translate(-50%, -20%) scale(.1); transform-origin: 50% 0; opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.34,1.56,.64,1), opacity .25s ease; width: min(78vw, 300px); background: #241a12; border: 2px solid #5a422a; border-radius: 16px; padding: 10px; z-index: 60; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+  .clock-window.open { transform: translate(-50%, 0) scale(1); opacity: 1; pointer-events: auto; }
   .clock-window iframe { width: 100%; height: 340px; border: none; border-radius: 10px; display: block; background: #fff; }
   .clock-close { display: block; margin: 8px auto 2px; background: none; border: 1px solid #5a422a; color: #cbb894; border-radius: 999px; padding: 4px 20px; font-size: 13px; cursor: pointer; }
   .shelf-title { text-align: center; font-size: 16px; color: #f3e7d3; letter-spacing: 0.2em; }
