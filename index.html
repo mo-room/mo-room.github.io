@@ -179,9 +179,11 @@
         try { mode = localStorage.getItem('clerk-picture-cache') || 'normal'; } catch (e) {}
         var h = new Date().getHours();
         var evening = (h >= 17 || h < 6);
+        var mins = h * 60 + new Date().getMinutes();
+        var owner = (mins >= 900 && mins < 930);
         document.getElementById('room-img').src = mode === 'mini'
           ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
-          : (evening ? 'room-evening.webp' : 'room.webp');
+          : (owner ? 'room-owner.webp' : (evening ? 'room-evening.webp' : 'room.webp'));
       })();
     </script>
     <div class="bubble" id="bot-bubble">イラッシャイマセ。匙加減デゴザイマス。</div>
@@ -254,9 +256,11 @@
   function applyPicture() {
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
+    var mins = h * 60 + new Date().getMinutes();
+    var owner = (mins >= 900 && mins < 930);
     var src = pictureMode === 'mini'
       ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
-      : (evening ? 'room-evening.webp' : 'room.webp');
+      : (owner ? 'room-owner.webp' : (evening ? 'room-evening.webp' : 'room.webp'));
     document.getElementById('room-img').src = src;
     document.querySelectorAll('.spot').forEach(function(el) {
       var pos = (pictureMode === 'mini' ? el.dataset.mini : el.dataset.normal).split(',');
@@ -275,7 +279,7 @@
   applyPicture();
   // 切り替えが重くならないよう、裏で先に読み込んでおく
   window.addEventListener('load', function() {
-    ['room.webp', 'room-evening.webp', 'room-mini.webp', 'room-mini-evening.webp'].forEach(function(src) {
+    ['room.webp', 'room-evening.webp', 'room-mini.webp', 'room-mini-evening.webp', 'room-owner.webp'].forEach(function(src) {
       var im = new Image(); im.src = src;
     });
   });
