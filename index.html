@@ -207,7 +207,7 @@
     <!-- 一枚絵改装：絵を丸ごと差し替え、ボタンはしかるべき場所（物の上）に置く -->
     <button class="spot" data-normal="53.5,25" data-mini="53.5,25" style="left:53.5%;top:25%" onclick="toggleClock()"></button>
     <button class="spot" data-normal="51,38" data-mini="51,38" style="left:51%;top:38%" onclick="toggleShelf()"></button>
-    <a class="spot" data-normal="78,55" data-mini="78,55" style="left:78%;top:55%" href="fortune.html" onclick="return openGame(this.href)"></a>
+    <button class="spot" data-normal="78,55" data-mini="78,55" style="left:78%;top:55%" onclick="toggleFortune()"></button>
     <button class="spot" data-normal="34,42" data-mini="34,42" style="left:34%;top:42%" onclick="pokeClerk()"></button>
     <a class="spot" data-normal="44,66" data-mini="44,66" style="left:44%;top:66%" href="sugoroku.html" onclick="return openGame(this.href)"></a>
     <button class="spot" data-normal="14.5,51" data-mini="14.5,51" style="left:14.5%;top:51%" onclick="say('オ手紙ハ、タダイマ準備中デゴザイマス')"></button>
@@ -237,6 +237,10 @@
   <div class="clock-window" id="clock-window">
     <iframe id="clock-frame" title="ぽよん時計"></iframe>
     <button class="clock-close" onclick="toggleClock()">とじる</button>
+  </div>
+  <div class="clock-window" id="fortune-window">
+    <iframe id="fortune-frame" title="ぽよん占い"></iframe>
+    <button class="clock-close" onclick="toggleFortune()">とじる</button>
   </div>
   <div class="shelf-window" id="shelf-window">
     <div class="shelf-title">棚のゲーム</div>
@@ -457,7 +461,7 @@
     return false;
   }
   document.addEventListener('click', function(e) {
-    ['shelf-window', 'books-window', 'news-window', 'back-window', 'clock-window'].forEach(function(id) {
+    ['shelf-window', 'books-window', 'news-window', 'back-window', 'clock-window', 'fortune-window'].forEach(function(id) {
       var win = document.getElementById(id);
       if (win.classList.contains('open') && !win.contains(e.target) && !e.target.classList.contains('spot')) {
         win.classList.remove('open');
@@ -487,6 +491,12 @@
     var win = document.getElementById('clock-window');
     var frame = document.getElementById('clock-frame');
     if (!win.classList.contains('open') && !frame.src) frame.src = 'clock.html';
+    win.classList.toggle('open');
+  }
+  function toggleFortune() {
+    var win = document.getElementById('fortune-window');
+    var frame = document.getElementById('fortune-frame');
+    if (!win.classList.contains('open')) frame.src = 'fortune.html';
     win.classList.toggle('open');
   }
   function toggleShelf() {
