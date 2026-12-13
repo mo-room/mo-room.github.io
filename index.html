@@ -309,7 +309,7 @@
   if (ownerNow()) {
     setTimeout(function() {
       addSupportMsg('店主ヲ再起動シテオリマス。イマノウチニ、ゴ要望ナド書キ込ンデクダサイ。', 'from-clerk');
-      addSupportMsg('ゲームの感想と、次回作への要望や期待を書いてください( ʘ ө ʘ )', 'from-owner');
+      addSupportMsg('ゲームの感想と、次回作への要望や期待、そしてアイデアを書いてください。できれば、お名前も教えてください( ʘ ө ʘ )', 'from-owner');
     }, 600);
     fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/visits.json', {
       method: 'POST', body: JSON.stringify({ at: Date.now() })
