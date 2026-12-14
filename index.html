@@ -266,7 +266,7 @@
   <div class="shelf-window" id="books-window">
     <div class="shelf-title">本棚</div>
     <div id="books-list"></div>
-    <a class="game" href="#" onclick="return openZukan(event)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#3a6b4f"/><rect x="10" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="20" y="25" font-size="15" text-anchor="middle">📖</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text"><span id="zukan-title">発明系譜図鑑</span><small>お預かりした一冊</small></span></a>
+    <a class="game" href="#" onclick="return openZukan(event)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#3a6b4f"/><rect x="6" y="2" width="4" height="40" rx="2" fill="rgba(0,0,0,0.25)"/><rect x="31" y="4" width="3" height="36" fill="#f7f1de"/><rect x="11" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="21" y="25" font-size="15" text-anchor="middle">💡</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text"><span id="zukan-title">発明系譜図鑑</span><small>お預かりした一冊</small></span></a>
     <button class="shelf-close" onclick="toggleBooks()">閉じる</button>
   </div>
   <div class="shelf-window" id="news-window">
@@ -629,13 +629,21 @@
   function renderBooks() {
     var el = document.getElementById('books-list');
     el.innerHTML = '';
+    var bookIcons = [
+      [/アニメOPED/, '🎶', '#7a4a8c'],
+      [/クラロワ/, '🫅', '#3a5a8c'],
+      [/ざんてい/i, '📚', '#8c5a2a'],
+      [/発明系譜図鑑/, '💡', '#3a6b4f']
+    ];
     books.forEach(function(b) {
       var a = document.createElement('a');
       a.className = 'game';
       a.href = b.url;
       a.target = '_blank';
-      a.innerHTML = '<svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="#5a422a"/><rect x="10" y="6" width="20" height="26" rx="2" fill="#f2ecd9"/><text x="20" y="25" font-size="15" text-anchor="middle">📕</text><rect x="10" y="36" width="20" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text"></span>';
-      a.querySelector('.game-text').textContent = b.title;
+      var icon = '📕', cover = '#5a422a';
+      bookIcons.forEach(function(m) { if (m[0].test(b.title)) { icon = m[1]; cover = m[2]; } });
+      a.innerHTML = '<svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="6" y="2" width="28" height="40" rx="3" fill="' + cover + '"/><rect x="6" y="2" width="4" height="40" rx="2" fill="rgba(0,0,0,0.25)"/><rect x="31" y="4" width="3" height="36" fill="#f7f1de"/><rect x="11" y="6" width="19" height="26" rx="2" fill="#f2ecd9"/><text x="21" y="25" font-size="15" text-anchor="middle">' + icon + '</text><rect x="11" y="36" width="19" height="3" rx="1" fill="rgba(255,255,255,0.35)"/></svg><span class="game-text"></span>';
+      a.querySelector('.game-text').textContent = b.title.replace(/^👑/, '');
       el.appendChild(a);
     });
   }
