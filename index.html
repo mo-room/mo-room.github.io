@@ -418,7 +418,8 @@
     var m = text.match(/新聞棚\s+(.+?)\s+(https?:\/\/[^\s]+)/);
     if (!m) return null;
     if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
-    newspapers.push({ title: m[1], url: m[2] });
+    var existing = newspapers.filter(function(x) { return x.title === m[1]; })[0];
+    if (existing) existing.url = m[2]; else newspapers.push({ title: m[1], url: m[2] });
     renderNews();
     fetch(CLERK_DB + '/clerk/newspapers.json', {
       method: 'PUT', body: JSON.stringify(newspapers)
@@ -457,7 +458,8 @@
     var m = text.match(/奥の棚\s+(.+?)\s+(https?:\/\/[^\s]+)/);
     if (!m) return null;
     if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
-    backItems.push({ title: m[1], url: m[2] });
+    var existing = backItems.filter(function(x) { return x.title === m[1]; })[0];
+    if (existing) existing.url = m[2]; else backItems.push({ title: m[1], url: m[2] });
     renderBack();
     fetch(CLERK_DB + '/clerk/back.json', {
       method: 'PUT', body: JSON.stringify(backItems)
@@ -660,7 +662,8 @@
     var m = text.match(/本棚[にへ]?\s+(.+?)\s+(https?:\/\/[^\s]+)/);
     if (!m) return null;
     if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
-    books.push({ title: m[1], url: m[2] });
+    var existing = books.filter(function(x) { return x.title === m[1]; })[0];
+    if (existing) existing.url = m[2]; else books.push({ title: m[1], url: m[2] });
     fetch(CLERK_DB + '/clerk/books.json', {
       method: 'PUT', body: JSON.stringify(books)
     }).catch(function() {});
