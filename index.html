@@ -200,7 +200,7 @@
         var h = new Date().getHours();
         var evening = (h >= 17 || h < 6);
         var mins = h * 60 + new Date().getMinutes();
-        var owner = (mins >= 900 && mins < 930);
+        var owner = (mins >= 1140 && mins < 1170);
         document.getElementById('room-img').src = owner ? 'room-owner.webp'
           : (mode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
           : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -304,7 +304,7 @@
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
     var mins = h * 60 + new Date().getMinutes();
-    var owner = (mins >= 900 && mins < 930);
+    var owner = (mins >= 1140 && mins < 1170);
     var src = owner ? 'room-owner.webp'
       : (pictureMode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
       : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -328,7 +328,7 @@
     applyPicture();
   }
   applyPicture();
-  // 開いたままの画面でも、店主の15時〜15時半と昼夜の切り替えが反映されるよう定期的に見直す
+  // 開いたままの画面でも、店主の19時〜19時半と昼夜の切り替えが反映されるよう定期的に見直す
   setInterval(applyPicture, 30000);
   if (ownerNow()) {
     setTimeout(function() {
@@ -398,14 +398,14 @@
   function ownerNow() {
     var d = new Date();
     var mins = d.getHours() * 60 + d.getMinutes();
-    return mins >= 900 && mins < 930;
+    return mins >= 1140 && mins < 1170;
   }
   var ownerLines = [
     'もるサポです。店主が立っております( ʘ ө ʘ )',
     'お困りごとは、だいたい匙加減で解決いたします( ʘ ө ʘ )',
     '店番君はよくやっております。時給は上げました( ʘ ө ʘ )',
     '合言葉は、店主でも言えません( ʘ ө ʘ )',
-    '見回り中です。15時半には帰ります( ʘ ө ʘ )'
+    '見回り中です。19時半には帰ります( ʘ ө ʘ )'
   ];
   function pokeOwner() { toggleSupport(); }
   function pokeClerk() {
