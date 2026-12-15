@@ -892,6 +892,38 @@
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
   }
+  var supportSpectator = false;
+  var sharedLogTimer = null;
+  function renderSharedLog() {
+    Promise.all([
+      fetch(CLERK_DB + '/clerk/requests.json').then(function(r){return r.json();}),
+      fetch(CLERK_DB + '/clerk/ownerReplies.json').then(function(r){return r.json();}),
+      fetch(CLERK_DB + '/clerk/ownerReply.json').then(function(r){return r.json();})
+    ]).then(function(res) {
+      var msgs = [];
+      var dayStart = new Date(); dayStart.setHours(0,0,0,0);
+      var since = dayStart.getTime();
+      if (res[0]) Object.values(res[0]).forEach(function(m){ if (m && m.at >= since) msgs.push({text:m.text, at:m.at, cls:'from-you'}); });
+      var seen = {};
+      if (res[1]) Object.values(res[1]).forEach(function(m){ if (m && m.at >= since && !seen[m.at]) { seen[m.at]=1; msgs.push({text:m.text, at:m.at, cls:'from-owner'}); } });
+      if (res[2] && res[2].at >= since && !seen[res[2].at]) msgs.push({text:res[2].text, at:res[2].at, cls:'from-owner'});
+      msgs.sort(function(a,b){return a.at-b.at;});
+      var log = document.getElementById('support-log');
+      var html = '<div class="msg from-clerk">店主ヲ再起動シテオリマス。イマノウチニ、ゴ要望ナド書キ込ンデクダサイ。</div>';
+      msgs.slice(-40).forEach(function(m){
+        var d = document.createElement('div'); d.textContent = m.text;
+        html += '<div class="msg ' + m.cls + '">' + d.innerHTML + '</div>';
+      });
+      if (log.innerHTML !== html) { log.innerHTML = html; log.scrollTop = log.scrollHeight; }
+    }).catch(function(){});
+  }
+  function startSharedLog() {
+    renderSharedLog();
+    if (!sharedLogTimer) sharedLogTimer = setInterval(renderSharedLog, 5000);
+  }
+  function stopSharedLog() {
+    if (sharedLogTimer) { clearInterval(sharedLogTimer); sharedLogTimer = null; }
+  }
   var supportId = Math.random().toString(36).slice(2);
   var supportTimer = null;
   function supportHeartbeat() {
@@ -903,22 +935,35 @@
     var win = document.getElementById('support-window');
     if (win.classList.contains('open')) {
       win.classList.remove('open');
-      if (supportTimer) { clearInterval(supportTimer); supportTimer = null; }
-      fetch(CLERK_DB + '/clerk/supportLock.json', { method: 'DELETE' }).catch(function() {});
+      stopSharedLog();
+      if (!supportSpectator) {
+        if (supportTimer) { clearInterval(supportTimer); supportTimer = null; }
+        fetch(CLERK_DB + '/clerk/supportLock.json', { method: 'DELETE' }).catch(function() {});
+      }
+      supportSpectator = false;
       return;
     }
     fetch(CLERK_DB + '/clerk/supportLock.json')
       .then(function(r) { return r.json(); })
       .then(function(lock) {
+        var input = document.getElementById('support-input');
         if (lock && lock.id !== supportId && Date.now() - lock.at < 120000) {
-          say('店主ハ、タダイマ対応中デゴザイマス。少々オ待チクダサイ。', 10000);
+          supportSpectator = true;
+          input.disabled = true;
+          input.placeholder = '見学中デゴザイマス';
+          win.classList.add('open');
+          startSharedLog();
           return;
         }
+        supportSpectator = false;
+        input.disabled = false;
+        input.placeholder = 'ご要望・雑談をどうぞ';
         supportHeartbeat();
         supportTimer = setInterval(supportHeartbeat, 30000);
         win.classList.add('open');
+        startSharedLog();
       })
-      .catch(function() { win.classList.add('open'); });
+      .catch(function() { win.classList.add('open'); startSharedLog(); });
   }
   function sendSupport() {
     var input = document.getElementById('support-input');
