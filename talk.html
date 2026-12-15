@@ -78,6 +78,14 @@
     background:#e4572e; box-shadow:0 10px 24px rgba(228,87,46,.30);
     min-height:58px; margin-bottom:calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
   .big-btn:active{ transform:translateY(3px); box-shadow:0 4px 12px rgba(228,87,46,.30); }
+  /* clear screen only: タイトルへ sits quietly under the
+     big もういちど話し合う button, so the replay stays the
+     obvious choice and this is the way back to the title */
+  #clearScr .big-btn{ margin-bottom:12px; }
+  .sub-btn{ border:1.5px solid #e3d9cc; border-radius:999px; padding:11px 38px;
+    font-size:17px; font-weight:800; color:#6b5f55; background:#fff;
+    min-height:48px; margin-bottom:calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+  .sub-btn:active{ transform:translateY(2px); }
   #resultRank,#clearRank{ font-size:24px; font-weight:800; color:#e4572e; margin-top:10px; }
   #clearScr h1{ color:#2a7d4f; }
   /* 待ったの神 only: the title itself glows gold, pulsing
@@ -162,6 +170,7 @@
     <div id="clearRank"></div>
     <div class="spacer"></div>
     <button class="big-btn" id="againBtn">もういちど話し合う</button>
+    <button class="sub-btn" id="clearTitleBtn">タイトルへ</button>
   </div>
 </div>
 <script>
@@ -1437,13 +1446,16 @@ window.addEventListener("keydown",function(e){
 $("startBtn").addEventListener("click",function(){ audio(); startGame(); });
 $("retryBtn").addEventListener("click",function(){ audio(); startGame(); });
 $("againBtn").addEventListener("click",function(){ audio(); startGame(); });
-$("quitBtn").addEventListener("click",function(){
+function goTitle(){
+  if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
   phase="title"; bubble=null; humanBubble=null; stamp=null; chase=null;
   $("overScr").classList.add("gone"); $("clearScr").classList.add("gone");
   $("titleScr").classList.remove("gone");
   $("matta").classList.add("hidden"); $("matta").classList.remove("chase");
   $("matta").textContent="待った！";
-});
+}
+$("quitBtn").addEventListener("click",goTitle);
+$("clearTitleBtn").addEventListener("click",goTitle);
 $("soundBtn").addEventListener("click",function(){
   soundOn=!soundOn; this.textContent=soundOn?"🔊":"🔇"; if(soundOn) audio();
 });
