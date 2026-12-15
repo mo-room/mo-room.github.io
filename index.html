@@ -222,7 +222,7 @@
   </div>
   <div class="chat-log" id="chat-log"></div>
   <div class="chat-row">
-    <input id="chat-input" type="text" placeholder="店番の者に話しかける" maxlength="500">
+    <input id="chat-input" type="text" placeholder="リーゼント君に話しかける" maxlength="500">
     <button onclick="sendChat()">言う</button>
   </div>
   <div class="toggle-row">
@@ -312,7 +312,7 @@
     var os = document.getElementById('owner-spot');
     if (os) os.style.display = ownerNow() ? '' : 'none';
     var ci = document.getElementById('chat-input');
-    if (ci) ci.placeholder = '店番の者に話しかける';
+    if (ci) ci.placeholder = 'リーゼント君に話しかける';
     document.querySelectorAll('.spot').forEach(function(el) {
       var pos = (pictureMode === 'mini' ? el.dataset.mini : el.dataset.normal).split(',');
       el.style.left = pos[0] + '%';
@@ -556,7 +556,7 @@
     [/ありがとう|サンキュ|さんきゅ/, 'ドウイタシマシテ。匙加減デゴザイマス。'],
     [/かわいい|可愛い/, 'アリガトウゴザイマス。匙加減デゴザイマス。'],
     [/匙加減|さじかげん/, '匙加減ニモ、匙加減ガゴザイマス。'],
-    [/名前|だれ|誰/, '店番ノ者デゴザイマス。店主デハゴザイマセン。'],
+    [/名前|だれ|誰/, 'リーゼント君デゴザイマス。店主デハゴザイマセン。'],
     [/眠|ねむ/, 'トニカク、眠イ。デゴザイマス。'],
     [/さようなら|ばいばい|バイバイ|またね/, 'マタノオ越シヲ。匙加減デゴザイマス。'],
     [/新作|入荷|新しい/, '新作『Museと話し合い』ガ入荷イタシマシタ。棚ニゴザイマス。'],
@@ -946,7 +946,7 @@
     }
     say(reply, currentQuiz ? 60000 : 10000);
     var clerk = document.createElement('div');
-    clerk.textContent = '店番の者：' + reply;
+    clerk.textContent = 'リーゼント君：' + reply;
     log.appendChild(clerk);
     while (log.children.length > 8) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
