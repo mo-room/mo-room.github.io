@@ -230,7 +230,7 @@
   </div>
 
   <div class="support-window" id="support-window">
-    <div class="support-head"><span>もるサポ（店主が対応中）</span><button onclick="toggleSupport()">×</button></div>
+    <div class="support-head"><span>もるサポ（店主が対応中）</span><span><button id="support-end" onclick="endSupport()" style="font-size:13px;border:1px solid #fff8ea;border-radius:8px;padding:3px 10px;margin-right:8px;">終了する</button><button onclick="toggleSupport()">×</button></span></div>
     <div class="support-log" id="support-log"></div>
     <div class="support-row">
       <input id="support-input" type="text" placeholder="ご要望・雑談をどうぞ" maxlength="500">
@@ -898,11 +898,13 @@
     Promise.all([
       fetch(CLERK_DB + '/clerk/requests.json').then(function(r){return r.json();}),
       fetch(CLERK_DB + '/clerk/ownerReplies.json').then(function(r){return r.json();}),
-      fetch(CLERK_DB + '/clerk/ownerReply.json').then(function(r){return r.json();})
+      fetch(CLERK_DB + '/clerk/ownerReply.json').then(function(r){return r.json();}),
+      fetch(CLERK_DB + '/clerk/supportSession.json').then(function(r){return r.json();})
     ]).then(function(res) {
       var msgs = [];
       var dayStart = new Date(); dayStart.setHours(0,0,0,0);
       var since = dayStart.getTime();
+      if (res[3] && res[3].endedAt && res[3].endedAt > since) since = res[3].endedAt;
       if (res[0]) Object.values(res[0]).forEach(function(m){ if (m && m.at >= since) msgs.push({text:m.text, at:m.at, cls:'from-you'}); });
       var seen = {};
       if (res[1]) Object.values(res[1]).forEach(function(m){ if (m && m.at >= since && !seen[m.at]) { seen[m.at]=1; msgs.push({text:m.text, at:m.at, cls:'from-owner'}); } });
@@ -964,6 +966,14 @@
         startSharedLog();
       })
       .catch(function() { win.classList.add('open'); startSharedLog(); });
+  }
+  function endSupport() {
+    if (supportSpectator) { toggleSupport(); return; }
+    fetch(CLERK_DB + '/clerk/supportSession.json', {
+      method: 'PUT', body: JSON.stringify({ endedAt: Date.now() })
+    }).catch(function() {});
+    toggleSupport();
+    say('本日ノ対応ハ、終了デゴザイマス。', 8000);
   }
   function sendSupport() {
     var input = document.getElementById('support-input');
