@@ -557,7 +557,9 @@ function stopped(dt){
   else if(dt<=escapeDur*0.85){ judge("止まった！","#2a9d5c"); sfxGood(); }
   else { judge("あぶなかった…！","#f08c00"); sfxGood(); }
   showStamp("待った！");
-  setBubble("morun",pick(EXCUSES,excuseIdx++),1.9);
+  /* the excuse lingers a touch longer, so it can be read
+     before the next round starts (see the stopped pause) */
+  setBubble("morun",pick(EXCUSES,excuseIdx++),2.4);
   confetti(W*0.5,H*0.44); updateScore();
 }
 function escapeToChase(early){
@@ -613,7 +615,7 @@ function caught(){
   if(chase) chase.lane=0;
   showStamp("待った！"); sfxSlap(); sfxCatch();
   judge("捕まえた！","#e4572e");
-  setBubble("morun",pick(CHASE_EXCUSES,excuseIdx++),2.0);
+  setBubble("morun",pick(CHASE_EXCUSES,excuseIdx++),2.5);
   confetti(W*0.5,H*0.4);
   updateScore();
 }
@@ -706,7 +708,8 @@ function update(dt){
     if(now-lastTypeSfx>0.045){ sfxType(); lastTypeSfx=now; }
     if(now-typeStartAt>=escapeDur) escapeToChase();
   }
-  if(phase==="stopped" && now-stateT>2.0){
+  /* matches the excuse bubble above, plus a small beat */
+  if(phase==="stopped" && now-stateT>2.5){
     if(stops>=GOAL) gameClear();
     else { round++; feintDone=false; setupRound(); }
   }
