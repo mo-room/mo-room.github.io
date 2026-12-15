@@ -200,7 +200,7 @@
         var h = new Date().getHours();
         var evening = (h >= 17 || h < 6);
         var mins = h * 60 + new Date().getMinutes();
-        var owner = (mins >= 1140 && mins < 1170);
+        var owner = previewOwner || (mins >= 1140 && mins < 1170);
         document.getElementById('room-img').src = owner ? (mode === 'mini' ? 'room-mini-owner.webp' : 'room-owner.webp')
           : (mode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
           : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -289,6 +289,7 @@
 <script>
 
   var pictureMode = 'normal';
+  var previewOwner = false;
   try { pictureMode = localStorage.getItem('clerk-picture-cache') || 'normal'; } catch (e) {}
   fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/picture.json')
     .then(function(r) { return r.json(); })
@@ -304,7 +305,7 @@
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
     var mins = h * 60 + new Date().getMinutes();
-    var owner = (mins >= 1140 && mins < 1170);
+    var owner = previewOwner || (mins >= 1140 && mins < 1170);
     var src = owner ? (pictureMode === 'mini' ? 'room-mini-owner.webp' : 'room-owner.webp')
       : (pictureMode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
       : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -398,7 +399,7 @@
   function ownerNow() {
     var d = new Date();
     var mins = d.getHours() * 60 + d.getMinutes();
-    return mins >= 1140 && mins < 1170;
+    return previewOwner || (mins >= 1140 && mins < 1170);
   }
   var ownerLines = [
     'もるサポです。店主が立っております( ʘ ө ʘ )',
@@ -620,6 +621,12 @@
     return greet + '。イラッシャイマセ。' + pitch;
   }
   function pictureReply(text) {
+    if (/店主の絵/.test(text)) {
+      if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
+      previewOwner = !previewOwner;
+      applyPicture();
+      return previewOwner ? '店主ノ絵ヲ、出シマシタ。' : '店主ノ絵ヲ、戻シマシタ。';
+    }
     if (/絵/.test(text) && /ミニチュア|模型|テーブル/.test(text)) {
       if (passphrase && text.indexOf(passphrase) === -1) return '合言葉ガ必要デゴザイマス。';
       setPicture('mini');
