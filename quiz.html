@@ -377,7 +377,8 @@ var QUESTIONS = [
   { q:"トウモロコシの粒の列数、ふつうなりうるのはどれ？", a:"14列", exp:"粒の元が最初に2つに分かれて育つので、列数はほぼ必ず偶数になる。双子の列。", wrong:["13列","15列","17列"] },
   { q:"ピーナッツの実はどこで育つ？", a:"地面の下（土の中）", exp:"花は地上で咲いて、そのあと土にもぐって実が育つ。「落花生」の名前の由来そのまま。", wrong:["木の枝","つるの先","水の中"] },
   { q:"小学生の「ランドセル」は、もともと誰の何だった？", a:"兵士が背負う袋（背嚢）", exp:"オランダ語で兵士の背嚢を指す「ransel（ランセル）」がなまって「ランドセル」になった。", wrong:["商人が背負う箱","郵便配達の袋","登山家のリュック"] },
-  { q:"地球の中心からいちばん遠い山頂は？", a:"チンボラソ", exp:"海抜ではエベレストが一番高いが、地球は赤道あたりが少し膨らんでいるので、赤道に近いチンボラソの山頂のほうが地球の中心から約2.1km遠い。", wrong:["エベレスト","キリマンジャロ","アコンカグア"] }
+  { q:"地球の中心からいちばん遠い山頂は？", a:"チンボラソ", exp:"海抜ではエベレストが一番高いが、地球は赤道あたりが少し膨らんでいるので、赤道に近いチンボラソの山頂のほうが地球の中心から約2.1km遠い。", wrong:["エベレスト","キリマンジャロ","アコンカグア"] },
+  { q:"富士山の8合目から上は、誰の土地として所有されている？", a:"富士山本宮浅間大社", exp:"8合目から上は、富士山本宮浅間大社の境内地として所有されている。山頂に立つのは、神社のお庭にお邪魔するようなもの。", wrong:["静岡県","国（環境省）","山梨県"] }
 ];
 var STAGES = [
   { passive:2.1, speed:0.70, spawnMin:1.25, spawnMax:1.8 },
@@ -505,9 +506,23 @@ function updateProgress(){
     dots[i].className="dot"+(i<G.qIndex?" done":(i===G.qIndex?" now":""));
   }
 }
+function pickQuestions(){
+  var seen=[];
+  try{ seen=JSON.parse(localStorage.getItem("quiz-nige-seen")||"[]"); }catch(e){ seen=[]; }
+  var unseen=QUESTIONS.filter(function(item){ return seen.indexOf(item.q)<0; });
+  if(unseen.length===0){ seen=[]; unseen=QUESTIONS.slice(); }
+  var picked=shuffle(unseen).slice(0,3);
+  if(picked.length<3){
+    var rest=QUESTIONS.filter(function(item){ return picked.indexOf(item)<0; });
+    picked=picked.concat(shuffle(rest).slice(0,3-picked.length));
+  }
+  picked.forEach(function(item){ if(seen.indexOf(item.q)<0) seen.push(item.q); });
+  try{ localStorage.setItem("quiz-nige-seen",JSON.stringify(seen)); }catch(e){}
+  return picked;
+}
 function startGame(){
   ensureAudio();
-  G.quiz=shuffle(QUESTIONS).slice(0,3);
+  G.quiz=pickQuestions();
   G.qIndex=0; G.hits=0; G.wrongs=0; G.elapsed=0; G.startTime=performance.now();
   G.signShown=false;
   titleOverlay.classList.add("gone");
