@@ -38,7 +38,7 @@
         overscroll-behavior: none;
       }
       /* phone-first: the playfield is one smartphone screen, tall and narrow */
-      main { width: 100%; max-width: 460px; display: flex; flex-direction: column; }
+      main { width: 100%; max-width: 460px; display: flex; flex-direction: column; justify-content: center; }
       /* sound / quit live OUTSIDE the game screen, in a bar above the stage;
          the space is always reserved so the stage never jumps */
       #topbar { display: flex; align-items: center; min-height: 44px; padding: 4px 10px 0; }
@@ -53,6 +53,7 @@
         position: relative;
         flex: 1 1 auto;
         width: 100%;
+        max-height: calc(min(100vw, 460px) * 1.9);
         border-radius: 0;
         overflow: hidden;
         background: linear-gradient(#f6efdc 0 43.4%, #a06a35 43.4% 44%, #c98d54 44% 100%);
@@ -61,7 +62,7 @@
         touch-action: none;
       }
       @media (min-width: 500px) {
-        #stage { border-radius: 18px; }
+        #stage { border-radius: 18px; max-height: calc((min(100vw, 460px) - 20px) * 1.9); }
       }
       /* desk front edge */
       #stage::after {
