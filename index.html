@@ -204,6 +204,8 @@
   }
   .postbox-submit:disabled { opacity: 0.55; cursor: default; }
   .postbox-status { min-height: 1.4em; text-align: center; font-size: 13px; color: #cbb894; }
+  .postbox-link { text-align: center; font-size: 14px; }
+  .postbox-link a { color: #e8cf9f; }
 
   a.game { display: flex; align-items: center; gap: 12px; }
   .cart { width: 38px; height: 42px; flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
@@ -328,6 +330,7 @@
       <button type="submit" class="postbox-submit">投函する</button>
     </form>
     <div class="postbox-status" id="postbox-status"></div>
+    <div class="postbox-link"><a href="https://sonanoyo-hub.github.io/delta-sensei-post/" target="_blank" rel="noopener">△せんせいポスト📮</a></div>
     <button class="shelf-close" onclick="togglePostbox()">閉じる</button>
   </div>
 
