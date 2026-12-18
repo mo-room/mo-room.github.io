@@ -628,9 +628,21 @@
     return false;
   }
   function openGame(url) {
-    var w = window.open(url, 'poyon-game', 'width=430,height=800,menubar=no,toolbar=no,location=no,status=no');
-    if (w) { w.focus(); return false; }
-    return true;
+    // 名前付きポップアップ（'poyon-game'）は使わない。
+    // アプリ内ブラウザでは窓が裏に残って再利用され、音だけ鳴って画面が見えなくなるため。
+    // スマホ・タブレット・アプリ内ブラウザ（タッチ操作）では同じタブで開き、戻るボタンで店に戻る。
+    var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    var narrow = Math.min(window.innerWidth || 9999, (window.screen && screen.width) || 9999) <= 900;
+    if (coarse || narrow) {
+      location.href = url;
+      return false;
+    }
+    // PCでは毎回新しい小窓で開く（名前を付けないので再利用されない）。
+    var w = window.open(url, '_blank', 'width=430,height=800,menubar=no,toolbar=no,location=no,status=no');
+    if (w) { try { w.focus(); } catch (e) {} return false; }
+    // ポップアップが開けなければ同じタブで開く。
+    location.href = url;
+    return false;
   }
 
   var clerkRules = [
