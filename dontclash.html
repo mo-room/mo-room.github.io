@@ -156,6 +156,19 @@
     animation:fadeIn .45s ease;
   }
   #homeScreen.hidden{display:none}
+  /* On tall, large screens (iPad portrait) the home column would stretch
+     far beyond its 480px width, leaving a huge empty gap above the deck.
+     Cap the column at 1.9x the app width (480px) and center it vertically;
+     the home background gradient fills the space above and below.
+     Phones keep the full-height layout exactly as before. */
+  #homeInner{
+    width:100%;height:100%;min-height:0;
+    display:flex;flex-direction:column;align-items:center;
+  }
+  @media (min-width:600px){
+    #homeScreen{justify-content:center}
+    #homeInner{height:min(100%,912px)}
+  }
   #homeTop{width:100%;display:flex;justify-content:space-between;align-items:center}
   .home-chip{
     display:flex;align-items:center;gap:5px;font-size:12px;font-weight:900;
@@ -409,6 +422,7 @@
   </div>
 
   <div id="homeScreen">
+   <div id="homeInner">
     <div id="homeTop">
       <div class="home-chip">
         <svg class="crown" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16 L1 5 L8 10 L12 2 L16 10 L23 5 L22 16 Z" fill="#ffd94d" stroke="#b7791f" stroke-width="1.6" stroke-linejoin="round"/></svg>
@@ -531,6 +545,7 @@
       </div>
       <div id="deckGrid"></div>
     </div>
+   </div>
   </div>
 
 </div>
@@ -2839,6 +2854,7 @@ document.getElementById("againBtn").addEventListener("click",startGame);
 /* ================= splash: SUPERCHILL + テレレレレン🎶 ================= */
 var splashEl=document.getElementById("splash");
 var splashSoundPlayed=false,splashGone=false,splashTimer=null,splashHideTimer=null;
+var splashGen=0;   /* bumped on every show, so stale resume promises can't play */
 function splashNote(freq,at,dur,vol){
   var t=AC.currentTime+at;
   [[freq,"triangle",vol],[freq*2,"sine",vol*0.35]].forEach(function(part){
@@ -2853,10 +2869,20 @@ function splashNote(freq,at,dur,vol){
 }
 function playSplashSound(){
   if(splashSoundPlayed)return;
+  var gen=splashGen,askedAt=Date.now();
   try{
     if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
     var go=function(){
-      if(splashSoundPlayed||AC.state!=="running")return;
+      /* Only play if audio could start right away, while this splash
+         is still up. On iPad Safari the resume() below stays pending
+         until the first tap unlocks audio; without these guards that
+         tap (バトル開始) would finally resolve it and テレレレレン
+         would blare out at battle start. A blocked startup sound is
+         dropped, never saved for later. Returning via the タイトル
+         button is a tap, so audio is already running and this plays
+         at once, as before. */
+      if(splashSoundPlayed||splashGone||gen!==splashGen||AC.state!=="running")return;
+      if(Date.now()-askedAt>600)return;
       splashSoundPlayed=true;
       /* テ・レ・レ・レ・レン♪ 階段状に上がって、最後は少し長め */
       splashNote(659.25,0,0.34,0.10);
@@ -2872,11 +2898,13 @@ function playSplashSound(){
 function hideSplash(){
   if(splashGone)return;
   splashGone=true;
+  splashSoundPlayed=true;   /* abandon any pending startup sound for good */
   if(splashTimer)clearTimeout(splashTimer);
   splashEl.classList.add("gone");
   splashHideTimer=setTimeout(function(){splashEl.style.display="none"},550);
 }
 function showSplash(){
+  splashGen++;
   splashGone=false;splashSoundPlayed=false;
   if(splashTimer)clearTimeout(splashTimer);
   if(splashHideTimer)clearTimeout(splashHideTimer);
@@ -2884,12 +2912,11 @@ function showSplash(){
   splashEl.classList.remove("gone");
   var logo=document.getElementById("splashLogo");
   logo.style.animation="none";void logo.offsetWidth;logo.style.animation="";
-  playSplashSound(); /* may stay silent until a tap, per autoplay rules */
+  playSplashSound(); /* silent if autoplay rules block it; never deferred */
   splashTimer=setTimeout(hideSplash,1750);
 }
 splashEl.addEventListener("pointerdown",function(){
-  playSplashSound();
-  hideSplash();
+  hideSplash();   /* skipping the splash never triggers the sound */
 });
 showSplash();
 
