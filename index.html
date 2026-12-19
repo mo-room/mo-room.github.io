@@ -174,7 +174,8 @@
   .clock-window { position: fixed; left: 50%; top: 12%; transform: translate(-50%, -20%) scale(.1); transform-origin: 50% 0; opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.34,1.56,.64,1), opacity .25s ease; width: min(94vw, 430px); background: #241a12; border: 2px solid #5a422a; border-radius: 16px; padding: 10px; z-index: 60; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
   .clock-window.open { transform: translate(-50%, 0) scale(1); opacity: 1; pointer-events: auto; }
   .clock-window iframe { width: 100%; height: min(70vh, 520px); border: none; border-radius: 10px; display: block; background: #fff; }
-  #sugoroku-window iframe { height: min(82vh, 720px); }
+  #sugoroku-window { top: 6%; }
+  #sugoroku-window iframe { height: min(72vh, 640px); }
   .clock-close { display: block; margin: 8px auto 2px; background: none; border: 1px solid #5a422a; color: #cbb894; border-radius: 999px; padding: 4px 20px; font-size: 13px; cursor: pointer; }
   .shelf-title { text-align: center; font-size: 16px; color: #f3e7d3; letter-spacing: 0.2em; }
   .shelf-close {
@@ -572,6 +573,10 @@
       var win = document.getElementById(id);
       if (win.classList.contains('open') && !win.contains(e.target) && !e.target.classList.contains('spot')) {
         win.classList.remove('open');
+        var frame = win.querySelector('iframe');
+        if (frame) setTimeout(function() {
+          if (!win.classList.contains('open')) frame.removeAttribute('src');
+        }, 500);
       }
     });
   });
@@ -594,23 +599,25 @@
     }, { passive: true });
     win.addEventListener('touchend', function() { startY = null; }, { passive: true });
   });
+  function togglePopup(win, frame, src) {
+    if (!win.classList.contains('open')) {
+      frame.src = src;
+      win.classList.add('open');
+    } else {
+      win.classList.remove('open');
+      setTimeout(function() {
+        if (!win.classList.contains('open')) frame.removeAttribute('src');
+      }, 500);
+    }
+  }
   function toggleClock() {
-    var win = document.getElementById('clock-window');
-    var frame = document.getElementById('clock-frame');
-    if (!win.classList.contains('open') && !frame.src) frame.src = 'clock.html';
-    win.classList.toggle('open');
+    togglePopup(document.getElementById('clock-window'), document.getElementById('clock-frame'), 'clock.html');
   }
   function toggleFortune() {
-    var win = document.getElementById('fortune-window');
-    var frame = document.getElementById('fortune-frame');
-    if (!win.classList.contains('open')) frame.src = 'fortune.html';
-    win.classList.toggle('open');
+    togglePopup(document.getElementById('fortune-window'), document.getElementById('fortune-frame'), 'fortune.html');
   }
   function toggleEmbed(name) {
-    var win = document.getElementById(name + '-window');
-    var frame = document.getElementById(name + '-frame');
-    if (!win.classList.contains('open') && !frame.src) frame.src = name + '.html';
-    win.classList.toggle('open');
+    togglePopup(document.getElementById(name + '-window'), document.getElementById(name + '-frame'), name + '.html');
   }
   function toggleShelf() {
     document.getElementById('shelf-window').classList.toggle('open');
