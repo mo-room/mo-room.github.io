@@ -815,6 +815,13 @@ function moveToward(u,dt,sp){
    8. seven or more skeletons gathered in one place -> they merge
       into one giant skeleton (checked on placement and periodically,
       so wanderers who drift together count too; beats combos 1/2/7)
+   9. archer placed by a giant      -> flower arrows, one by one,
+      until the giant wears a flower crown (either order; the crown
+      stays on afterwards)
+  10. goblin placed by a giant      -> the giant throws the goblin
+      across the field into a peach basket that pops up in front of
+      the opposing king tower (either order; the basket always goes
+      to the king tower opposite the giant's side)
    Team does not matter; the other side joins in just the same.
    When several partners are near, the closest one wins. */
 function floater(x,y,text,col,size){
@@ -863,9 +870,18 @@ function endEvent(ev){
     ev.archer.x=clamp(ev.dragon.x+32*ev.dragon.face,26,W-26);
     ev.archer.y=clamp(ev.dragon.y+10,50,H-36);
   }
+  if(ev.kind==="peachToss"&&ev.goblin.airborne){ /* set the goblin down */
+    if(ev.phase==="grab"){
+      ev.goblin.x=clamp(ev.giant.x+38*ev.giant.face,26,W-26);
+      ev.goblin.y=clamp(ev.giant.y+8,50,H-36);
+    }else{
+      ev.goblin.x=ev.exitX;ev.goblin.y=ev.exitY;
+    }
+  }
   ev.members.forEach(function(u){
     if(u.event!==ev)return;
     u.event=null;u.pose=null;u.moving=false;u.airborne=false;
+    u.spin=0;u.squash=0;
     if(u.mode==="event"){
       u.mode="idle";u.action=pick(["stand","sit","stand"]);u.modeT=rand(1.2,3);
     }
@@ -904,7 +920,13 @@ function checkHiddenCombo(type,x,y,spawned){
     else if(gb)startFetch(nearestSpawnedTo(gb.u),gb.u);
   }else if(type==="giant"){
     var sk2=nearestOther(others,"skeletons",x,y,80);
-    if(sk2)startShoulder(spawned[0],sk2.u);
+    var ar2=nearestOther(others,"archers",x,y,88);
+    var gb3=nearestOther(others,"goblins",x,y,88);
+    var best2=Math.min(sk2?sk2.d:1e9,ar2?ar2.d:1e9,gb3?gb3.d:1e9);
+    if(best2>88)return;
+    if(sk2&&sk2.d===best2)startShoulder(spawned[0],sk2.u);
+    else if(ar2&&ar2.d===best2)startFlowerCrown(spawned[0],ar2.u);
+    else if(gb3)startPeachToss(spawned[0],gb3.u);
   }else if(type==="minipekka"){
     var wz=nearestOther(others,"wizard",x,y,80);
     if(wz)startPancake(wz.u,spawned[0]);
@@ -913,7 +935,9 @@ function checkHiddenCombo(type,x,y,spawned){
     if(pk)startPancake(spawned[0],pk.u);
   }else if(type==="archers"){
     var dr=nearestOther(others,"babydragon",x,y,84);
-    if(dr)startDragonRide(nearestSpawnedTo(dr.u),dr.u);
+    var gi2=nearestOther(others,"giant",x,y,88);
+    if(dr&&(!gi2||dr.d<=gi2.d))startDragonRide(nearestSpawnedTo(dr.u),dr.u);
+    else if(gi2)startFlowerCrown(gi2.u,nearestSpawnedTo(gi2.u));
   }else if(type==="babydragon"){
     var ar=nearestOther(others,"archers",x,y,84);
     if(ar)startDragonRide(ar.u,spawned[0]);
@@ -923,8 +947,12 @@ function checkHiddenCombo(type,x,y,spawned){
   }else if(type==="goblins"){
     var gb2=nearestOther(others,"goblins",x,y,80);
     var sk3=nearestOther(others,"skeletons",x,y,80);
-    if(gb2&&(!sk3||gb2.d<=sk3.d))startCoinPlay(spawned,others,x,y);
-    else if(sk3)startFetch(sk3.u,nearestSpawnedTo(sk3.u));
+    var gi3=nearestOther(others,"giant",x,y,88);
+    var best3=Math.min(gb2?gb2.d:1e9,sk3?sk3.d:1e9,gi3?gi3.d:1e9);
+    if(best3>88)return;
+    if(gb2&&gb2.d===best3)startCoinPlay(spawned,others,x,y);
+    else if(sk3&&sk3.d===best3)startFetch(sk3.u,nearestSpawnedTo(sk3.u));
+    else if(gi3)startPeachToss(gi3.u,nearestSpawnedTo(gi3.u));
   }
 }
 
@@ -1512,6 +1540,285 @@ function updateFetch(ev,dt){
   }
 }
 
+/* ---- 9. archer shoots flower arrows into a crown for the giant ---- */
+/* slots on the giant's head, in giant-local coordinates; the arrows
+   land from the middle outwards so the wreath grows symmetrically */
+var FLOWER_SLOTS=[[-11,-43],[-8,-48],[-3,-50.5],[3,-50.5],[8,-48],[11,-43]];
+var FLOWER_ORDER=[2,3,1,4,0,5];
+var FLOWER_COLORS=["#f0529f","#ffd94d","#ffffff","#c99aff","#ff8a3d","#6fc3ff"];
+function flowerSlotPos(ev,slot){
+  var g=ev.giant,s=FLOWER_SLOTS[slot];
+  /* +5: the giant is sitting, which shifts the body down a touch */
+  return{x:g.x+s[0]*g.scale*g.face,y:g.y+(s[1]+5)*g.scale};
+}
+function startFlowerCrown(giant,archer){
+  var gx=clamp(giant.x,96,W-96);
+  var gy=clamp(bankY(giant.y,58),106,H-54);
+  var side=archer.x>=giant.x?1:-1;
+  if(gx+side*84<32||gx+side*84>W-32)side=-side;
+  if(!giant.flowerSlots)giant.flowerSlots=[null,null,null,null,null,null];
+  var ev=beginEvent({kind:"flowerCrown",giant:giant,archer:archer,
+    gx:gx,gy:gy,side:side,archerX:gx+side*84,archerY:clamp(gy+10,60,H-42),
+    phase:"approach",phaseT:0,shot:0,shotT:0,shotFired:false,heartT:0},
+    [giant,archer],13);
+  giant.pose=null;giant.action="stand";
+  archer.pose=null;archer.action="stand";
+  beep(587,0.22,"triangle",0.03);
+  return ev;
+}
+function updateFlowerCrown(ev,dt){
+  var g=ev.giant,a=ev.archer;
+  ev.phaseT+=dt;
+  if(ev.phase==="approach"){
+    g.tx=ev.gx;g.ty=ev.gy;
+    g.moving=!moveToward(g,dt,34);
+    a.tx=ev.archerX;a.ty=ev.archerY;
+    a.moving=!moveToward(a,dt,88);
+    if((!g.moving&&!a.moving)||ev.phaseT>2.3){
+      ev.phase="shoot";ev.phaseT=0;ev.shot=0;ev.shotT=0;ev.shotFired=false;
+      g.moving=false;a.moving=false;
+      g.face=ev.side;g.action="sit";g.pose="flowerWait";
+      a.face=-ev.side;a.pose="flowerAim";
+    }
+    return;
+  }
+  /* both stay put from here; the giant sits and basks */
+  g.face=ev.side;a.face=-ev.side;
+  if(ev.phase==="shoot"){
+    ev.shotT+=dt;
+    var aimT=0.42,cycle=0.92;
+    if(!ev.shotFired&&ev.shotT>=aimT){
+      ev.shotFired=true;
+      noiseBurst(0.16,0.03,3200,900);          /* bowstring twang */
+      beep(740,0.28,"sine",0.026,1320);        /* the flower whistles up */
+    }
+    if(ev.shotT>=cycle){
+      var slot=FLOWER_ORDER[ev.shot],col=FLOWER_COLORS[ev.shot];
+      g.flowerSlots[slot]=col;
+      var p=flowerSlotPos(ev,slot);
+      for(var i=0;i<7;i++){
+        particles.push({x:p.x+rand(-4,4),y:p.y+rand(-3,3),
+          vx:rand(-26,26),vy:rand(-30,-6),r:rand(1.8,3.2),
+          life:rand(0.45,0.8),t:0,col:pick([col,"#ffffff","#a8d8a8"])});
+      }
+      floater(p.x,p.y-16,ev.shot%2?"♥":"✦",
+        ev.shot%2?"#f0529f":"#f5a623",rand(12,16));
+      g.hopT=0.38;                             /* a pleased little bounce */
+      beep([659,740,831,880,988,1047][ev.shot],0.3,"triangle",0.034);
+      ev.shot++;ev.shotT=0;ev.shotFired=false;
+      if(ev.shot>=FLOWER_ORDER.length){
+        ev.phase="admire";ev.phaseT=0;ev.heartT=0;
+        g.pose="flowerHappy";a.pose="celebrate";
+        [784,988,1175,1568].forEach(function(n,i){
+          setTimeout(function(){beep(n,0.4,"triangle",0.036)},i*130);
+        });
+      }
+    }
+    return;
+  }
+  /* admire: crown complete, hearts all round */
+  ev.heartT-=dt;
+  if(ev.heartT<=0){
+    ev.heartT=rand(0.4,0.7);
+    var who=Math.random()<0.72?g:a;
+    floater(who.x+rand(-16,16),who.y-(who===g?92:48),
+      pick(["♥","♪","♥","✦"]),
+      pick(["#f0529f","#7a4fd0","#f5a623"]),rand(13,19));
+  }
+  if(ev.phaseT>1.5&&!ev.flags.hop2){ev.flags.hop2=1;g.hopT=0.45;a.hopT=0.45}
+  if(ev.phaseT>=3.2)endEvent(ev);
+}
+
+/* ---- 10. giant throws a goblin into a peach basket ----
+   A peach basket (the original basketball hoop: a basket with a
+   bottom, so somebody has to fetch the ball back out) pops up in
+   front of the king tower opposite the giant's side. The giant
+   lobs the goblin in a big spinning arc and it lands suppoon,
+   face poking out of the peaches. Symbols only, no words. */
+function peachHoldPos(ev){
+  var g=ev.giant;
+  return{x:g.x+17*g.face,y:g.y-66};
+}
+function startPeachToss(giant,goblin){
+  var king=TOWERS.filter(function(tw){
+    return tw.king&&tw.team!==giant.team;
+  })[0];
+  /* basket on the grass in front of that king tower, river side */
+  var basketX=king.x;
+  var basketY=king.team===0?king.y+58:king.y-70;
+  var gx=clamp(giant.x,64,W-64);
+  var gy=clamp(bankY(giant.y,58),96,H-54);
+  /* if they are already loitering by the basket, step back a bit
+     so the throw still has somewhere to go */
+  if(Math.hypot(gx-basketX,gy-basketY)<118){
+    gy=clamp(basketY+(king.team===0?138:-138),96,H-54);
+  }
+  var side=goblin.x>=giant.x?1:-1;
+  if(gx+side*40<30||gx+side*40>W-30)side=-side;
+  var ev=beginEvent({kind:"peachToss",giant:giant,goblin:goblin,king:king,
+    basketX:basketX,basketY:basketY,
+    gx:gx,gy:gy,side:side,gobX:gx+side*40,gobY:clamp(gy+8,60,H-42),
+    exitX:basketX+(gx<=basketX?58:-58),exitY:basketY+50,
+    phase:"approach",phaseT:0,basketScale:0,basketWobble:0,
+    fromX:0,fromY:0,flightDur:1.6,arcH:120,trailT:0,heartT:0.3,
+    peachPopT:-1},[giant,goblin],13);
+  giant.pose=null;giant.action="stand";giant.spin=0;giant.squash=0;
+  goblin.pose=null;goblin.action="stand";goblin.spin=0;goblin.squash=0;
+  giant.face=basketX>=gx?1:-1;
+  /* the basket announces itself: a pop, sparkles, one peach */
+  for(var p=0;p<12;p++){
+    particles.push({x:basketX+rand(-26,26),y:basketY+rand(-8,26),
+      vx:rand(-30,30),vy:rand(-46,-14),r:rand(1.8,3.6),
+      life:rand(0.45,0.85),t:0,
+      col:pick(["#ffb08a","#ff8a9a","#ffd94d","#ffffff"])});
+  }
+  floater(basketX,basketY-30,"✦","#f5a623",17);
+  beep(392,0.3,"triangle",0.04,784);
+  return ev;
+}
+function updatePeachToss(ev,dt){
+  var g=ev.giant,b=ev.goblin;
+  ev.phaseT+=dt;
+  if(ev.basketWobble>0)ev.basketWobble=Math.max(0,ev.basketWobble-dt*1.5);
+  /* basket pops in with a bounce, and pops away at the very end */
+  if(ev.phase==="exit"&&ev.phaseT>0.55){
+    ev.basketScale=Math.max(0,ev.basketScale-dt*2.6);
+  }else if(ev.basketScale<1){
+    ev.basketScale=Math.min(1,ev.basketScale+dt*2.6);
+  }
+
+  if(ev.phase==="approach"){
+    g.tx=ev.gx;g.ty=ev.gy;
+    g.moving=!moveToward(g,dt,48);
+    b.tx=ev.gobX;b.ty=ev.gobY;
+    b.moving=!moveToward(b,dt,96);
+    g.face=ev.basketX>=g.x?1:-1;
+    if((!g.moving&&!b.moving)||ev.phaseT>2.3){
+      ev.phase="grab";ev.phaseT=0;
+      ev.fromX=b.x;ev.fromY=b.y;
+      g.moving=false;b.moving=false;
+      g.face=ev.basketX>=g.x?1:-1;b.face=g.face;
+      g.pose="peachHold";
+      b.pose="peachFly";b.action="sit";b.airborne=true;
+      beep(587,0.28,"sine",0.035,988);
+    }
+    return;
+  }
+
+  if(ev.phase==="grab"){
+    /* scooped up overhead, giant crouches, goblin tucks in */
+    var p=clamp(ev.phaseT/0.8,0,1),e=p*p*(3-2*p);
+    var hp=peachHoldPos(ev);
+    var pull=Math.sin(clamp((p-0.55)/0.45,0,1)*Math.PI)*7;
+    b.x=ev.fromX+(hp.x-ev.fromX)*e-g.face*pull;
+    b.y=ev.fromY+(hp.y-ev.fromY)*e-Math.sin(p*Math.PI)*14+pull*0.5;
+    b.spin=Math.sin(p*Math.PI)*0.35*g.face;
+    g.squash=Math.sin(clamp((p-0.45)/0.55,0,1)*Math.PI)*0.13;
+    if(p>=1){
+      ev.phase="flight";ev.phaseT=0;
+      ev.fromX=b.x;ev.fromY=b.y;
+      var dist=Math.hypot(ev.basketX-ev.fromX,ev.basketY+3-ev.fromY);
+      ev.flightDur=clamp(dist/250,1.25,2.05);
+      ev.arcH=clamp(dist*0.4,92,196);
+      g.pose="peachThrow";g.squash=-0.08;g.hopT=0.45;
+      noiseBurst(0.5,0.06,2400,600);
+      beep(440,0.55,"sine",0.04,1180);
+      floater(g.x+g.face*22,g.y-92,"✦","#f5a623",15);
+    }
+    return;
+  }
+
+  if(ev.phase==="flight"){
+    var fp=clamp(ev.phaseT/ev.flightDur,0,1);
+    var tx=ev.basketX,ty=ev.basketY+3;
+    b.x=ev.fromX+(tx-ev.fromX)*fp;
+    b.y=ev.fromY+(ty-ev.fromY)*fp-Math.sin(fp*Math.PI)*ev.arcH;
+    b.spin=fp*Math.PI*4*g.face;      /* two full turns, lands upright */
+    b.face=g.face;
+    if(ev.phaseT>0.4&&g.pose==="peachThrow"){
+      g.pose="peachWatch";g.squash=0; /* hand to brow, watching it go */
+    }
+    ev.trailT-=dt;
+    if(ev.trailT<=0){
+      ev.trailT=0.06;
+      particles.push({x:b.x+rand(-7,7),y:b.y-18+rand(-7,7),
+        vx:rand(-9,9),vy:rand(4,20),r:rand(1.6,3.1),
+        life:rand(0.35,0.65),t:0,
+        col:pick(["#ffd94d","#ffb08a","#ffffff","#ff8a9a"])});
+    }
+    if(fp>=1){
+      /* suppoon */
+      ev.phase="settle";ev.phaseT=0;ev.heartT=0.15;ev.peachPopT=0;
+      b.x=tx;b.y=ty;b.spin=0;
+      b.pose="peachSit";b.action="sit";
+      ev.basketWobble=1;
+      g.pose="peachHappy";g.hopT=0.45;
+      noiseBurst(0.28,0.07,1500,220);
+      beep(620,0.2,"sine",0.07,170);
+      setTimeout(function(){beep(740,0.24,"sine",0.055,1240)},110);
+      [784,988,1175].forEach(function(n,i){
+        setTimeout(function(){beep(n,0.34,"triangle",0.034)},190+i*120);
+      });
+      for(var q=0;q<16;q++){
+        particles.push({x:tx+rand(-24,24),y:ev.basketY+rand(-12,8),
+          vx:rand(-52,52),vy:rand(-78,-24),r:rand(1.8,3.8),
+          life:rand(0.5,0.95),t:0,
+          col:pick(["#ffb08a","#ff8a9a","#ffd94d","#ffffff","#a8d8a8"])});
+      }
+      floater(tx-26,ev.basketY-34,"✦","#f5a623",18);
+      floater(tx+28,ev.basketY-28,"♪","#7a4fd0",17);
+      floater(tx,ev.basketY-46,"♥","#f0529f",19);
+      ripples.push({x:tx,y:ev.basketY+46,r:10,t:0,team:b.team});
+    }
+    return;
+  }
+
+  if(ev.phase==="settle"){
+    /* face out of the peaches, bouncing gently, in no hurry */
+    if(ev.peachPopT>=0)ev.peachPopT+=dt;
+    var bounce=Math.exp(-ev.phaseT*2.6)*
+      Math.abs(Math.sin(ev.phaseT*7.5))*9;
+    b.x=ev.basketX;
+    b.y=ev.basketY+3-bounce+Math.sin(ev.t*2.6)*1.4;
+    b.squash=Math.exp(-ev.phaseT*2.6)*Math.sin(ev.phaseT*7.5)*0.1;
+    ev.heartT-=dt;
+    if(ev.heartT<=0){
+      ev.heartT=rand(0.42,0.72);
+      var who=Math.random()<0.68?b:g;
+      floater(who.x+rand(-15,15),who.y-(who===b?52:96),
+        pick(["♥","♪","✦","♥"]),
+        pick(["#f0529f","#7a4fd0","#f5a623"]),rand(13,19));
+    }
+    if(ev.phaseT>=3.6){
+      ev.phase="exit";ev.phaseT=0;
+      ev.fromX=b.x;ev.fromY=b.y;
+      b.pose="peachFly";b.action="stand";b.squash=0;
+      b.face=ev.exitX>=b.x?1:-1;
+      beep(660,0.3,"sine",0.035,1100);
+    }
+    return;
+  }
+
+  /* exit: hops out (the basket has a bottom, after all), basket pops away */
+  var xp=clamp(ev.phaseT/0.75,0,1),xe=xp*xp*(3-2*xp);
+  b.x=ev.fromX+(ev.exitX-ev.fromX)*xe;
+  b.y=ev.fromY+(ev.exitY-ev.fromY)*xe-Math.sin(xp*Math.PI)*46;
+  b.spin=Math.sin(xp*Math.PI)*0.5*b.face;
+  if(xp>=1&&!ev.flags.exitLanded){
+    ev.flags.exitLanded=1;
+    b.airborne=false;b.spin=0;b.pose="celebrate";b.hopT=0.45;
+    floater(b.x,b.y-48,"♥","#f0529f",16);
+    beep(988,0.28,"triangle",0.034);
+    for(var r=0;r<8;r++){
+      particles.push({x:ev.basketX+rand(-22,22),
+        y:ev.basketY+rand(-4,34),vx:rand(-26,26),vy:rand(-40,-10),
+        r:rand(1.6,3.2),life:rand(0.4,0.75),t:0,
+        col:pick(["#ffb08a","#ffd94d","#ffffff"])});
+    }
+  }
+  if(ev.phaseT>=1.15)endEvent(ev);
+}
+
 /* ---- 8. seven skeletons merge into one giant skeleton ---- */
 function tryGiantSkeletonMerge(){
   if(state!=="play")return false;
@@ -1656,6 +1963,8 @@ function updateEvents(dt){
     else if(ev.kind==="teaParty")updateTeaParty(ev,dt);
     else if(ev.kind==="coinPlay")updateCoinPlay(ev,dt);
     else if(ev.kind==="fetch")updateFetch(ev,dt);
+    else if(ev.kind==="flowerCrown")updateFlowerCrown(ev,dt);
+    else if(ev.kind==="peachToss")updatePeachToss(ev,dt);
     else if(ev.kind==="giantMerge")updateGiantMerge(ev,dt);
     if(!ev.done&&ev.t>=ev.dur)endEvent(ev);
   });
@@ -1831,6 +2140,9 @@ function drawUnit(u,t){
   else if(u.pose==="coin")bobY+=Math.abs(Math.sin(t*5.2+u.seed))*2.2;
   else if(u.pose==="fetch"||u.pose==="carry")bobY+=Math.abs(Math.sin(u.walkPhase))*2.6;
   else if(u.pose==="teaParty")bobY+=Math.sin(t*2+u.seed)*0.9;
+  else if(u.pose==="celebrate")bobY+=Math.abs(Math.sin(t*5.4+u.seed))*3;
+  else if(u.pose==="flowerHappy"||u.pose==="peachHappy")bobY+=Math.sin(t*2.2+u.seed)*1.1;
+  else if(u.pose==="peachSit")bobY+=Math.abs(Math.sin(t*3.4+u.seed))*1.8;
   if(u.hopT>0)bobY+=Math.sin((1-u.hopT/0.45)*Math.PI)*6.5;
   if(watching&&skillPhase==="burst"&&u.seed%3<2)
     bobY+=Math.abs(Math.sin(t*5.5+u.seed*3))*3.4;   /* little hops of joy */
@@ -1847,7 +2159,11 @@ function drawUnit(u,t){
   }
 
   ctx.translate(0,-hover-bobY);
-  ctx.scale(u.face*u.scale*pop,u.scale*pop);
+  var squash=u.squash||0;
+  ctx.scale(u.face*u.scale*pop*(1+squash*0.55),u.scale*pop*(1-squash));
+  if(u.spin){ /* tumble around the body's middle, not the feet */
+    ctx.translate(0,-20);ctx.rotate(u.spin);ctx.translate(0,20);
+  }
   if(lying){ctx.rotate(-1.35);ctx.translate(0,-4)}
   else if(sleeping&&!u.fly){ctx.rotate(-0.5);ctx.translate(-3,3)}
   else if(watching){ctx.rotate(-0.09);if(sitting)ctx.translate(0,5)}  /* lean back, eyes to the sky */
@@ -1891,6 +2207,18 @@ function eyes(x,y,closed,look){
     circ(x+3.4+(look||0),y,1.55);ctx.fill();
   }
 }
+function drawFlower(x,y,r,col,rot){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);
+  ctx.fillStyle=col;
+  for(var i=0;i<5;i++){
+    var a=i/5*Math.PI*2-Math.PI/2;
+    ell(Math.cos(a)*r*0.62,Math.sin(a)*r*0.62,r*0.58,r*0.44);
+    ctx.fill();
+  }
+  ctx.fillStyle="#ffd94d";circ(0,0,r*0.42);ctx.fill();
+  ctx.fillStyle="#f5a623";circ(0,0,r*0.2);ctx.fill();
+  ctx.restore();
+}
 function teaCup(x,y,t){
   ctx.fillStyle="#fff";rr(x-5,y-3,10,7,2);ctx.fill();
   ctx.strokeStyle="#c9d4dc";ctx.lineWidth=1.2;ctx.stroke();
@@ -1902,10 +2230,128 @@ function teaCup(x,y,t){
   ctx.beginPath();ctx.moveTo(x-1.5,y-6);ctx.quadraticCurveTo(x-1.5+s,y-10,x-1.5,y-14);ctx.stroke();
   ctx.beginPath();ctx.moveTo(x+2,y-6);ctx.quadraticCurveTo(x+2-s,y-10,x+2,y-13);ctx.stroke();
 }
+function drawPeach(x,y,r,rot){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);
+  var pg=ctx.createRadialGradient(-r*0.35,-r*0.4,r*0.15,0,0,r*1.15);
+  pg.addColorStop(0,"#ffd9b0");pg.addColorStop(0.45,"#ffb08a");
+  pg.addColorStop(0.8,"#ff8a7e");pg.addColorStop(1,"#f26d7e");
+  ctx.fillStyle=pg;circ(0,0,r);ctx.fill();
+  ctx.strokeStyle="rgba(190,80,80,0.55)";ctx.lineWidth=Math.max(1.1,r*0.11);
+  ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(0,-r*0.92);
+  ctx.quadraticCurveTo(r*0.34,-r*0.1,0,r*0.88);ctx.stroke();
+  ctx.strokeStyle="#8a5a30";ctx.lineWidth=Math.max(1.2,r*0.14);
+  ctx.beginPath();ctx.moveTo(0,-r*0.9);
+  ctx.quadraticCurveTo(r*0.12,-r*1.14,r*0.3,-r*1.2);ctx.stroke();
+  ctx.fillStyle="#67c46a"; /* leaf */
+  ctx.save();ctx.translate(r*0.42,-r*1.08);ctx.rotate(-0.55);
+  ell(0,0,r*0.52,r*0.24);ctx.fill();ctx.restore();
+  ctx.fillStyle="rgba(255,255,255,0.55)";
+  ell(-r*0.38,-r*0.42,r*0.26,r*0.16);ctx.fill();
+  ctx.restore();
+}
+/* peach basket, split in two: the back (rim, peaches inside) is
+   drawn before the characters and the front panel after them, so
+   the goblin really sits *in* it, face poking out of the top */
+function peachBasketTransform(ev){
+  var p=clamp(ev.basketScale,0,1);
+  var c1=1.70158,c3=c1+1,q=p-1;
+  var s=Math.max(0.001,1+c3*q*q*q+c1*q*q); /* easeOutBack pop */
+  var wob=ev.basketWobble||0;
+  ctx.translate(ev.basketX,ev.basketY+44);
+  ctx.rotate(Math.sin(ev.t*17)*0.055*wob);
+  ctx.scale(s,s*(1-0.13*wob*Math.abs(Math.sin(ev.t*17))));
+  ctx.translate(0,-44);
+}
+function drawPeachBasketBack(ev,t){
+  if(ev.phase==="flight"){
+    /* the goblin's shadow hurries along the grass below */
+    var fp=clamp(ev.phaseT/ev.flightDur,0,1);
+    var sx=ev.fromX+(ev.basketX-ev.fromX)*fp;
+    var sy=ev.giant.y+(ev.basketY+46-ev.giant.y)*fp;
+    var hgt=Math.sin(fp*Math.PI);
+    ctx.fillStyle="rgba(0,0,0,"+(0.22-0.11*hgt)+")";
+    ell(sx,sy,13-5*hgt,4.6-1.6*hgt);ctx.fill();
+  }
+  if(ev.basketScale<=0.01)return;
+  ctx.fillStyle="rgba(0,0,0,0.20)";
+  ell(ev.basketX,ev.basketY+47,38*ev.basketScale,8*ev.basketScale);ctx.fill();
+  ctx.save();peachBasketTransform(ev);
+  /* dark inside of the basket, seen through the rim */
+  ctx.fillStyle="#5b3a1e";ell(0,0,33,10);ctx.fill();
+  ctx.fillStyle="#402812";ell(0,1,28,7.6);ctx.fill();
+  /* peaches already in there, waiting */
+  drawPeach(-21,-4,10.5,-0.24);
+  drawPeach(21,-4,10.5,0.24);
+  drawPeach(-9,-7,9.5,-0.1);
+  drawPeach(10,-7,9.5,0.12);
+  /* back rim band */
+  ctx.strokeStyle="#8a5a30";ctx.lineWidth=5;ctx.lineCap="round";
+  ctx.beginPath();ctx.ellipse(0,0,33,10,0,Math.PI,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle="#c98a4b";ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.ellipse(0,-1.4,33,10,0,Math.PI,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
+function drawPeachBasketFront(ev,t){
+  /* a peach that hopped out on landing, sitting beside the basket */
+  if(ev.peachPopT>=0){
+    var pp=clamp(ev.peachPopT/0.8,0,1);
+    var side=ev.exitX>ev.basketX?-1:1;
+    var px=ev.basketX+side*54*pp;
+    var py=ev.basketY+2+(40)*pp-Math.sin(pp*Math.PI)*44;
+    if(pp>=1)py=ev.basketY+42-Math.abs(Math.sin(ev.peachPopT*5))*2.4*
+      Math.exp(-(ev.peachPopT-0.8)*2.4);
+    var fade=ev.phase==="exit"?clamp(1-(ev.phaseT-0.55)/0.5,0,1):1;
+    if(fade>0){
+      ctx.save();ctx.globalAlpha=fade;
+      ctx.fillStyle="rgba(0,0,0,0.18)";ell(px,ev.basketY+50,11,3.6);ctx.fill();
+      drawPeach(px,py,10.5,side*pp*1.2);
+      ctx.restore();
+    }
+  }
+  if(ev.basketScale<=0.01)return;
+  ctx.save();peachBasketTransform(ev);
+  /* woven trapezoid body */
+  function bodyPath(){
+    ctx.beginPath();
+    ctx.moveTo(-34,0);ctx.lineTo(34,0);ctx.lineTo(26,42);
+    ctx.quadraticCurveTo(25,46,19,46);ctx.lineTo(-19,46);
+    ctx.quadraticCurveTo(-25,46,-26,42);ctx.closePath();
+  }
+  var wg2=ctx.createLinearGradient(-34,0,34,0);
+  wg2.addColorStop(0,"#b57a3e");wg2.addColorStop(0.5,"#d9a05e");
+  wg2.addColorStop(1,"#a96f35");
+  ctx.fillStyle=wg2;bodyPath();ctx.fill();
+  ctx.save();bodyPath();ctx.clip();
+  ctx.fillStyle="rgba(122,74,32,0.35)";
+  [9,19,29,39].forEach(function(by){ctx.fillRect(-36,by,72,3.4)});
+  ctx.fillStyle="rgba(255,230,190,0.30)";
+  [13.5,23.5,33.5].forEach(function(by){ctx.fillRect(-36,by,72,2)});
+  ctx.strokeStyle="rgba(122,74,32,0.4)";ctx.lineWidth=3;
+  for(var vx=-27;vx<=27;vx+=9){
+    ctx.beginPath();ctx.moveTo(vx*1.12,0);ctx.lineTo(vx*0.86,46);ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle="#7a4a20";ctx.lineWidth=2.4;bodyPath();ctx.stroke();
+  /* side handles */
+  ctx.strokeStyle="#8a5a30";ctx.lineWidth=4;ctx.lineCap="round";
+  ctx.beginPath();ctx.arc(-34,7,7,Math.PI*0.45,Math.PI*1.45);ctx.stroke();
+  ctx.beginPath();ctx.arc(34,7,7,-Math.PI*0.45,Math.PI*0.55);ctx.stroke();
+  /* front rim band, over the goblin's lap */
+  ctx.strokeStyle="#8a5a30";ctx.lineWidth=6;
+  ctx.beginPath();ctx.ellipse(0,0,33,10,0,0,Math.PI);ctx.stroke();
+  ctx.strokeStyle="#e0aa68";ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.ellipse(0,-1.6,33,10,0,0.08,Math.PI-0.08);ctx.stroke();
+  /* a peach painted on the front, so there is no mistaking it */
+  drawPeach(0,25,11.5,0);
+  ctx.restore();
+}
 function drawBody(u,t,walking,sitting,sleeping,teamCol){
   var legSwing=walking?Math.sin(u.walkPhase)*6:0;
   var watching=watchT>0&&state==="play"&&(u.mode==="walk"||u.mode==="idle");
-  var closed=!watching&&(sleeping||(u.mode==="idle"&&u.action==="gaze"));
+  var closed=!watching&&(sleeping||(u.mode==="idle"&&u.action==="gaze")||
+    u.pose==="flowerHappy"||u.pose==="peachHappy"||u.pose==="peachSit");
+    /* eyes shut, basking in the crown / in the peaches */
   var tea=(u.mode==="idle"&&u.action==="tea")||u.pose==="teaParty";
   var type=u.type;
 
@@ -1959,9 +2405,21 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.fillStyle="#7fae6d";rr(-8,-25,16,18,6);ctx.fill();
     ctx.fillStyle=teamCol;rr(-8,-25,16,5,2.5);ctx.fill();
     ctx.fillStyle="#8a5a30";ctx.fillRect(-8,-12,16,3.4);
-    if(u.pose==="ride"){var rw=Math.sin(t*6+u.seed)*3;
+    if(u.pose==="ride"||u.pose==="celebrate"){var rw=Math.sin(t*6+u.seed)*3;
       arm(-7,-21,-14,-29+rw,"#f6c98f",4.4);arm(7,-21,14,-33-rw,"#f6c98f",4.4);
       ctx.fillStyle="#f6c98f";circ(-14,-30+rw,2.6);ctx.fill();circ(14,-34-rw,2.6);ctx.fill()}
+    else if(u.pose==="flowerAim"){
+      /* bow raised toward the giant's head, string drawn back;
+         the flower arrow itself is drawn with the event props */
+      arm(7,-21,19,-31,"#f6c98f",4.4);
+      arm(-7,-21,10,-30,"#f6c98f",4.4);
+      ctx.fillStyle="#f6c98f";circ(19,-31,2.6);ctx.fill();circ(10,-30,2.6);ctx.fill();
+      ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.8;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(17,-31,12.5,-1.22,1.22);ctx.stroke();
+      ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.moveTo(21.3,-42.5);ctx.lineTo(11,-30.5);
+      ctx.lineTo(21.3,-19.5);ctx.stroke();
+    }
     else if(tea){arm(-7,-21,-12,-15,"#f6c98f",4.4);arm(7,-21,12,-16,"#f6c98f",4.4);teaCup(14,-17,t)}
     else{
       arm(-7,-21,-12,-12,"#f6c98f",4.4);arm(7,-21,12,-13,"#f6c98f",4.4);
@@ -1990,6 +2448,20 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.fillStyle="#8a5a30";ctx.fillRect(-13,-10,26,5);
     circ(0,-7.5,3);ctx.fillStyle="#ffd94d";ctx.fill();
     if(tea){arm(-12,-25,-17,-16,"#f0b98a",7);arm(12,-25,17,-17,"#f0b98a",7);teaCup(19,-18,t)}
+    else if(u.pose==="peachHold"){ /* both hands up, holding the goblin */
+      arm(-12,-25,-7,-46,"#f0b98a",7);arm(12,-25,17,-47,"#f0b98a",7);
+      ctx.fillStyle="#f0b98a";circ(-7,-47,4.4);ctx.fill();circ(17,-48,4.4);ctx.fill()}
+    else if(u.pose==="peachThrow"){ /* follow-through, arm flung up */
+      arm(-12,-25,-18,-10,"#f0b98a",7);arm(12,-25,21,-44,"#f0b98a",7);
+      ctx.fillStyle="#f0b98a";circ(-18,-9,4.4);ctx.fill();circ(21,-45,4.4);ctx.fill()}
+    else if(u.pose==="peachWatch"){ /* hand to brow, watching it fly */
+      arm(-12,-25,-17,-13,"#f0b98a",7);arm(12,-25,13,-43,"#f0b98a",7);
+      ctx.fillStyle="#f0b98a";circ(-17,-12,4.4);ctx.fill();
+      ell(10,-44,6.4,2.8);ctx.fill()}
+    else if(u.pose==="flowerWait"||u.pose==="flowerHappy"||u.pose==="peachHappy"){
+      /* sitting still, hands folded on the belly, waiting happily */
+      arm(-12,-25,-4,-13,"#f0b98a",7);arm(12,-25,4,-13,"#f0b98a",7);
+      ctx.fillStyle="#f0b98a";circ(-3,-12.5,4.2);ctx.fill();circ(3,-12.5,4.2);ctx.fill()}
     else if(u.pose==="support"){var sw2=walking?Math.sin(u.walkPhase)*4:0;
       arm(-12,-25,-17,-13+sw2,"#f0b98a",7);arm(12,-25,19,-35,"#f0b98a",7);
       ctx.fillStyle="#f0b98a";circ(-17,-12+sw2,4.4);ctx.fill();circ(19,-35,4.2);ctx.fill()}
@@ -2007,6 +2479,17 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.beginPath();ctx.moveTo(-5,-42.5);ctx.lineTo(-1,-41.6);ctx.stroke();
     ctx.beginPath();ctx.moveTo(2,-41.6);ctx.lineTo(6,-42.5);ctx.stroke();
     ctx.fillStyle="rgba(240,140,110,0.5)";ell(-6.5,-35.5,2.6,1.6);ctx.fill();ell(6.5,-35.5,2.6,1.6);ctx.fill();
+    /* the flower crown (combo 9), worn for the rest of the day */
+    if(u.flowerSlots&&u.flowerSlots.some(function(c){return c})){
+      ctx.strokeStyle="#4fae52";ctx.lineWidth=2.2;ctx.lineCap="round";
+      ctx.beginPath();ctx.ellipse(0,-39,11.5,11,0,Math.PI*1.06,Math.PI*1.94);ctx.stroke();
+      FLOWER_SLOTS.forEach(function(s,i){
+        if(!u.flowerSlots[i])return;
+        ctx.fillStyle="#67c46a"; /* a leaf tucked under each flower */
+        ell(s[0]*1.06,s[1]+2.6,3.1,1.7);ctx.fill();
+        drawFlower(s[0],s[1],4.3,u.flowerSlots[i],i*0.7);
+      });
+    }
   }
   else if(type==="skeletons"){
     legs("#e8e4d8","#d8d2c2");
@@ -2145,9 +2628,17 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.fillStyle="#c9a86a";rr(-8,-24,16,17,6);ctx.fill(); /* vest */
     ctx.fillStyle=teamCol;rr(-8,-24,16,5,2.5);ctx.fill();
     ctx.fillStyle="#8a5a30";ctx.fillRect(-8,-11,16,3.2);
-    if(u.pose==="coin"){var gw=Math.sin(t*7+u.seed)*3;
+    if(u.pose==="coin"||u.pose==="celebrate"){var gw=Math.sin(t*7+u.seed)*3;
       arm(-7,-20,-13,-32+gw,"#7ec850",4.2);arm(7,-20,13,-32-gw,"#7ec850",4.2);
       ctx.fillStyle="#8fd95e";circ(-13,-33+gw,2.6);ctx.fill();circ(13,-33-gw,2.6);ctx.fill()}
+    else if(u.pose==="peachFly"){ /* arms spread wide, wheee */
+      var fw2=Math.sin(t*9+u.seed)*2.6;
+      arm(-7,-20,-16,-30+fw2,"#7ec850",4.2);arm(7,-20,16,-30-fw2,"#7ec850",4.2);
+      ctx.fillStyle="#8fd95e";circ(-16,-31+fw2,2.6);ctx.fill();circ(16,-31-fw2,2.6);ctx.fill()}
+    else if(u.pose==="peachSit"){ /* one hand on the rim, one waving */
+      var wv3=Math.sin(t*6.4+u.seed)*3.2;
+      arm(-7,-20,-15,-13,"#7ec850",4.2);arm(7,-20,14+wv3,-34,"#7ec850",4.2);
+      ctx.fillStyle="#8fd95e";circ(-15,-12,2.6);ctx.fill();circ(14+wv3,-35,2.6);ctx.fill()}
     else if(u.pose==="carry"){
       arm(-7,-20,-11,-36,"#7ec850",4.2);arm(7,-20,11,-36,"#7ec850",4.2);
       ctx.fillStyle="#8fd95e";circ(-11,-37,2.6);ctx.fill();circ(11,-37,2.6);ctx.fill()}
@@ -2290,6 +2781,40 @@ function drawEventProps(t){
         circ(o[0],o[1],4.4);ctx.fill();ctx.stroke();
       });
       ctx.restore();
+    }else if(ev.kind==="peachToss"){
+      drawPeachBasketFront(ev,t);
+    }else if(ev.kind==="flowerCrown"&&ev.phase==="shoot"){
+      var a=ev.archer,slot=FLOWER_ORDER[ev.shot],col=FLOWER_COLORS[ev.shot];
+      var bowX=a.x-ev.side*17*a.scale,bowY=a.y-31*a.scale;
+      var tgt=flowerSlotPos(ev,slot);
+      var aimT=0.42,cycle=0.92;
+      var px,py,ang;
+      if(ev.shotT<aimT){
+        /* nocked and drawn, trembling just a little, aimed up at the head */
+        var pull=ev.shotT/aimT;
+        ang=Math.atan2(tgt.y-bowY,tgt.x-bowX);
+        px=bowX+Math.cos(ang)*(24-pull*5)+rand(-0.5,0.5);
+        py=bowY+Math.sin(ang)*(24-pull*5)+rand(-0.5,0.5);
+      }else{
+        /* a gentle arc, flower first, onto the giant's head */
+        var p=clamp((ev.shotT-aimT)/(cycle-aimT),0,1);
+        var mx=(bowX+tgt.x)/2,my=Math.min(bowY,tgt.y)-58;
+        var q=1-p;
+        px=q*q*bowX+2*q*p*mx+p*p*tgt.x;
+        py=q*q*bowY+2*q*p*my+p*p*tgt.y;
+        ang=Math.atan2(2*q*(my-bowY)+2*p*(tgt.y-my),
+                       2*q*(mx-bowX)+2*p*(tgt.x-mx));
+      }
+      ctx.save();ctx.translate(px,py);ctx.rotate(ang);
+      ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.4;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(3,0);ctx.stroke();
+      ctx.fillStyle="#67c46a"; /* leaf fletching */
+      ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,-6,-14,-5);
+      ctx.quadraticCurveTo(-14,-2,-17,0);ctx.fill();
+      ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,6,-14,5);
+      ctx.quadraticCurveTo(-14,2,-17,0);ctx.fill();
+      ctx.restore();
+      drawFlower(px+Math.cos(ang)*5,py+Math.sin(ang)*5,6.2,col,ev.shot*0.9);
     }
   });
 }
@@ -2367,6 +2892,8 @@ function render(t){
         ctx.strokeStyle="#c9930a";ctx.lineWidth=1.4;ctx.stroke();
         ctx.fillStyle="#f5a623";ell(ev.cx+o[0],ev.cy+o[1]-0.6,3.4,1.5);ctx.fill();
       });
+    }else if(ev.kind==="peachToss"){
+      drawPeachBasketBack(ev,t);
     }else if(ev.kind==="giantMerge"){
       /* a warm glow and a turning ring while they swirl together */
       var mp=clamp(ev.t/1.2,0,1);
@@ -2384,7 +2911,7 @@ function render(t){
   });
   units.slice().sort(function(a,b){
     function sortY(u){
-      if(u.airborne&&u.event){
+      if(u.airborne&&u.event&&u.event.kind!=="peachToss"){
         var carrier=u.event.giant||u.event.dragon;
         /* shoulder rider sits in front of the giant, but the archer
            rides behind the dragon so it covers her lower half */
@@ -2855,8 +3382,8 @@ document.getElementById("againBtn").addEventListener("click",startGame);
 var splashEl=document.getElementById("splash");
 var splashSoundPlayed=false,splashGone=false,splashTimer=null,splashHideTimer=null;
 var splashGen=0;   /* bumped on every show, so stale resume promises can't play */
-function splashNote(freq,at,dur,vol){
-  var t=AC.currentTime+at;
+function splashNote(freq,t,dur,vol){
+  /* t is an absolute audio-clock time, shared by all five notes */
   [[freq,"triangle",vol],[freq*2,"sine",vol*0.35]].forEach(function(part){
     var o=AC.createOscillator(),g=AC.createGain();
     o.type=part[1];o.frequency.setValueAtTime(part[0],t);
@@ -2871,25 +3398,59 @@ function playSplashSound(){
   if(splashSoundPlayed)return;
   var gen=splashGen,askedAt=Date.now();
   try{
+    /* A just-created or just-resumed context is "cold": its output
+       stream is still opening, and a phrase scheduled at
+       currentTime right away can come out as テレ…テレレレレン —
+       the first note squeezed out, a hesitation, then the rest.
+       A context that has already been running a while (returning
+       via the タイトル button) needs no such care. */
+    var cold=!AC||AC.state!=="running"||AC.currentTime<0.5;
     if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
-    var go=function(){
+    var blocked=function(){
       /* Only play if audio could start right away, while this splash
          is still up. On iPad Safari the resume() below stays pending
          until the first tap unlocks audio; without these guards that
          tap (バトル開始) would finally resolve it and テレレレレン
          would blare out at battle start. A blocked startup sound is
-         dropped, never saved for later. Returning via the タイトル
-         button is a tap, so audio is already running and this plays
-         at once, as before. */
-      if(splashSoundPlayed||splashGone||gen!==splashGen||AC.state!=="running")return;
-      if(Date.now()-askedAt>600)return;
+         dropped, never saved for later. The splash covers the screen
+         for 1750ms, so anything ready within 900ms of asking cannot
+         be a battle-start tap unlocking it. */
+      return splashSoundPlayed||splashGone||gen!==splashGen||
+        AC.state!=="running"||Date.now()-askedAt>900;
+    };
+    var schedule=function(){
+      if(blocked())return;
       splashSoundPlayed=true;
-      /* テ・レ・レ・レ・レン♪ 階段状に上がって、最後は少し長め */
-      splashNote(659.25,0,0.34,0.10);
-      splashNote(783.99,0.11,0.34,0.10);
-      splashNote(880,0.22,0.34,0.10);
-      splashNote(1046.5,0.33,0.34,0.10);
-      splashNote(1318.5,0.44,1.0,0.11);
+      /* All five notes from one base time, a breath in the future,
+         so they rise at even intervals with no gap after the first.
+         テ・レ・レ・レ・レン♪ 階段状に上がって、最後は少し長め */
+      var base=AC.currentTime+(cold?0.06:0.03);
+      splashNote(659.25,base,0.34,0.10);
+      splashNote(783.99,base+0.11,0.34,0.10);
+      splashNote(880,base+0.22,0.34,0.10);
+      splashNote(1046.5,base+0.33,0.34,0.10);
+      splashNote(1318.5,base+0.44,1.0,0.11);
+    };
+    var go=function(){
+      if(blocked())return;
+      if(!cold){schedule();return}
+      /* Cold start: prime the output with a moment of silence and
+         wait until the audio clock is demonstrably advancing
+         steadily before scheduling the phrase. If it never gets
+         going in time, blocked() abandons the sound for good —
+         it is never deferred to a later tap. */
+      try{
+        var buf=AC.createBuffer(1,Math.max(1,Math.floor(AC.sampleRate*0.05)),AC.sampleRate);
+        var src=AC.createBufferSource();
+        src.buffer=buf;src.connect(AC.destination);src.start();
+      }catch(e){}
+      var t0=AC.currentTime;
+      var wait=function(){
+        if(blocked())return;
+        if(AC.currentTime-t0>=0.15){schedule();return}
+        setTimeout(wait,16);
+      };
+      wait();
     };
     if(AC.state==="running")go();
     else if(AC.resume)AC.resume().then(go).catch(function(){});
