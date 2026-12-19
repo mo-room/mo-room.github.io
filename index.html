@@ -465,7 +465,19 @@
     '見回り中です。19時半には帰ります( ʘ ө ʘ )'
   ];
   function pokeOwner() { toggleSupport(); }
+  // 最初につついたときだけ最新情報を言う（文面は /clerk/latest で差し替えられる）
+  var latestInfo = '最新情報です。『クラッシュしない・ロワイヤル』に、ジャイアントの花飾りと桃箱の連携が増えました。';
+  fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/latest.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { if (typeof data === 'string' && data.trim()) latestInfo = data; })
+    .catch(function() {});
+  var pokedClerkOnce = false;
   function pokeClerk() {
+    if (!pokedClerkOnce) {
+      pokedClerkOnce = true;
+      say(latestInfo);
+      return;
+    }
     say(pokeLines[Math.floor(Math.random() * pokeLines.length)]);
   }
   function toggleNews() {
