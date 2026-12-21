@@ -214,6 +214,20 @@
 
   a.game { display: flex; align-items: center; gap: 12px; }
   .cart { width: 38px; height: 42px; flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
+  .game-row { display: flex; align-items: stretch; gap: 8px; }
+  .game-row a.game { flex: 1; min-width: 0; }
+  .pv-btn {
+    flex: none; align-self: center;
+    background: #8a6d3b; color: #fff8ea;
+    border: 2px solid #c9a86a; border-radius: 999px;
+    padding: 8px 16px; font-size: 14px; font-weight: bold;
+    cursor: pointer; font-family: inherit;
+  }
+  #pv-window { top: 4%; width: min(94vw, 380px); }
+  #pv-window video {
+    width: 100%; aspect-ratio: 9 / 16; max-height: 78vh;
+    display: block; border-radius: 10px; background: #000;
+  }
 
   /* クリスマス飾り（夜だけ・12/25まで）控えめ仕様 */
   .xmas-decor { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
@@ -296,13 +310,17 @@
     <iframe id="fishing-frame" title="ぽよん釣り"></iframe>
     <button class="clock-close" onclick="toggleEmbed('fishing')">とじる</button>
   </div>
+  <div class="clock-window" id="pv-window">
+    <video id="pv-video" src="naoki-pv.mp4" controls preload="none" playsinline></video>
+    <button class="clock-close" onclick="togglePv()">とじる</button>
+  </div>
   <div class="shelf-window" id="shelf-window">
     <div class="shelf-title">ゲーム棚</div>
     <a class="game" href="mikanshan.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#e67e22"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#fdf0dd"/><text x="20" y="24" font-size="15" text-anchor="middle">🍊</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">みかん山 <span style="color:#d33;font-weight:bold">NEW!!</span><small>みかんは、積むもの。</small></span></a>
     <a class="game" href="dontclash.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#2e6fb7"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#e3f0fb"/><text x="20" y="24" font-size="15" text-anchor="middle">🛡️</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">クラッシュしない・ロワイヤル<small>今シーズンの環境はだいぶ良いようです( ^^ )</small></span></a>
     <a class="game" href="talk.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#8c6a4a"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#f7efda"/><text x="20" y="24" font-size="15" text-anchor="middle">💬</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">Museと話し合い<small>話し合いは、実装の前フリだった。</small></span></a>
     <a class="game" href="quiz.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#c9a227"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#f7efda"/><text x="20" y="24" font-size="15" text-anchor="middle">❓</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">クイズ出し逃げ<small>問題に納得がいかず問い詰めたところ、『出題の者はもう逃げました』から生まれたゲーム</small></span></a>
-    <a class="game" href="naoki.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#5a6b7d"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#dfe7ee"/><text x="20" y="24" font-size="15" text-anchor="middle">💼</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">半ギュラ直樹<small>AIに仕事を持っていかれないよう戦う、令和の銀行員のゲーム</small></span></a>
+    <div class="game-row"><a class="game" href="naoki.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#5a6b7d"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#dfe7ee"/><text x="20" y="24" font-size="15" text-anchor="middle">💼</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">半ギュラ直樹<small>AIに仕事を持っていかれないよう戦う、令和の銀行員のゲーム</small></span></a><button class="pv-btn" onclick="event.stopPropagation();togglePv()">PV</button></div>
     <a class="game" href="christmas.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#b03a3a"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#f6e8d8"/><text x="20" y="24" font-size="15" text-anchor="middle">🎄</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">ぽよんのクリスマス<small>むかつくけど、もう一回。</small></span></a>
     <a class="game" href="yurusanpo.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#d98a4b"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#fbeed9"/><text x="20" y="24" font-size="15" text-anchor="middle">🌇</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">ぽよんのゆるさんぽ<small>夕方の散歩</small></span></a>
     <a class="game" href="race.html" onclick="return openGame(this.href)"><svg class="cart" viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="2" width="36" height="40" rx="4" fill="#e8a7bf"/><rect x="7" y="6" width="26" height="24" rx="2" fill="#fdf0f4"/><text x="20" y="24" font-size="15" text-anchor="middle">🏁</text><rect x="9" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="15" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="21" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/><rect x="27" y="34" width="3" height="6" rx="1" fill="rgba(0,0,0,0.25)"/></svg><span class="game-text">ぽよんころがりレース<small>眠そうなふわもんと転がって競う</small></span></a>
@@ -570,10 +588,11 @@
     return false;
   }
   document.addEventListener('click', function(e) {
-    ['shelf-window', 'books-window', 'news-window', 'back-window', 'postbox-window', 'clock-window', 'fortune-window', 'sugoroku-window', 'fishing-window'].forEach(function(id) {
+    ['shelf-window', 'books-window', 'news-window', 'back-window', 'postbox-window', 'clock-window', 'fortune-window', 'sugoroku-window', 'fishing-window', 'pv-window'].forEach(function(id) {
       var win = document.getElementById(id);
       if (win.classList.contains('open') && !win.contains(e.target) && !e.target.classList.contains('spot')) {
         win.classList.remove('open');
+        if (id === 'pv-window') document.getElementById('pv-video').pause();
         var frame = win.querySelector('iframe');
         if (frame) setTimeout(function() {
           if (!win.classList.contains('open')) frame.removeAttribute('src');
@@ -622,6 +641,19 @@
   }
   function toggleShelf() {
     document.getElementById('shelf-window').classList.toggle('open');
+  }
+  function togglePv() {
+    var win = document.getElementById('pv-window');
+    var video = document.getElementById('pv-video');
+    if (!win.classList.contains('open')) {
+      if (!video.poster) video.poster = 'naoki-pv-poster.jpg';
+      win.classList.add('open');
+      var p = video.play();
+      if (p && p.catch) p.catch(function() {});
+    } else {
+      win.classList.remove('open');
+      video.pause();
+    }
   }
   function togglePostbox() {
     document.getElementById('postbox-window').classList.toggle('open');
