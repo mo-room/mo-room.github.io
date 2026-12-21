@@ -1,0 +1,1536 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>みかん山</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+    background: #e9d9bc;
+    overflow: hidden;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  main { height: 100dvh; display: flex; align-items: center; justify-content: center; }
+  .stage {
+    position: relative;
+    height: min(100dvh, calc(100vw * 720 / 400));
+    width: min(100vw, calc(100dvh * 400 / 720));
+    max-width: 560px;
+    max-height: 1008px;
+    background: #f6e8cc;
+    cursor: pointer;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+    outline: none;
+  }
+  @media (min-width: 700px) {
+    .stage { box-shadow: 0 24px 70px rgba(90,60,20,.35); }
+  }
+  svg { display: block; width: 100%; height: 100%; }
+  h1 {
+    position: absolute; top: max(16px, env(safe-area-inset-top, 0px)); left: 0; right: 0;
+    margin: 0; text-align: center;
+    font-size: 21px; font-weight: 800; letter-spacing: .42em; text-indent: .42em;
+    color: #8a5a28; pointer-events: none; z-index: 3;
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* always visible top-right, so a bad base row can be redone anytime */
+  .reset-btn {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top, 0px));
+    right: 12px;
+    z-index: 5;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: #7a4510;
+    background: #fff3d6;
+    border: 2px solid #d98a2b;
+    border-radius: 999px;
+    padding: 9px 16px;
+    box-shadow: 0 3px 0 #c47a24, 0 6px 14px rgba(122,69,16,.25);
+    cursor: pointer;
+    touch-action: manipulation;
+    animation: resetPop .45s cubic-bezier(.2,1.6,.4,1);
+  }
+  .reset-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #c47a24, 0 3px 8px rgba(122,69,16,.25); }
+  .reset-btn:focus-visible { outline: 3px solid #2e5d4b; outline-offset: 2px; }
+  @keyframes resetPop {
+    0% { transform: scale(.4) rotate(6deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  /* consecutive upper-tier successes: brief badge, top-left, out of the way */
+  .combo-badge {
+    position: absolute;
+    top: calc(max(14px, env(safe-area-inset-top, 0px)) + 40px);
+    left: 14px;
+    z-index: 4;
+    pointer-events: none;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: #7a3503;
+    background: linear-gradient(180deg, #ffe9b8, #ffc46b);
+    border: 2px solid #e07b12;
+    border-radius: 999px;
+    padding: 6px 15px 7px;
+    box-shadow: 0 3px 0 #c47a24, 0 8px 18px rgba(122,69,16,.28);
+    opacity: 0;
+    transform-origin: left center;
+  }
+  .combo-badge[hidden] { display: none; }
+  .combo-badge.show { animation: comboPop 1.5s cubic-bezier(.2,1.4,.4,1) forwards; }
+  @keyframes comboPop {
+    0% { opacity: 0; transform: scale(.45) rotate(-7deg); }
+    15% { opacity: 1; transform: scale(calc(var(--combo-scale, 1) * 1.14)) rotate(2.5deg); }
+    28% { opacity: 1; transform: scale(var(--combo-scale, 1)) rotate(-1deg); }
+    78% { opacity: 1; transform: scale(var(--combo-scale, 1)) rotate(-1deg); }
+    100% { opacity: 0; transform: translateY(-12px) scale(var(--combo-scale, 1)) rotate(-1deg); }
+  }
+
+  /* true end: gold banner over the finished six-tier mountain */
+  .true-end {
+    position: absolute;
+    top: 11%;
+    left: 50%;
+    z-index: 6;
+    pointer-events: none;
+    text-align: center;
+    white-space: nowrap;
+    color: #7a3503;
+    background: linear-gradient(180deg, #fff6d8, #ffd98a);
+    border: 3px solid #e07b12;
+    border-radius: 22px;
+    padding: 14px 30px 16px;
+    box-shadow: 0 4px 0 #c47a24, 0 16px 36px rgba(122,69,16,.35);
+    transform: translateX(-50%);
+  }
+  .true-end[hidden] { display: none; }
+  .true-end.show { animation: trueEndPop .7s cubic-bezier(.2,1.6,.4,1) forwards,
+                             trueEndFloat 2.6s ease-in-out .7s infinite; }
+  .true-end-title { font-size: 34px; font-weight: 800; letter-spacing: .14em; text-indent: .14em; line-height: 1.15; }
+  .true-end-sub { font-size: 16px; font-weight: 800; letter-spacing: .2em; text-indent: .2em; color: #a85a10; margin-top: 3px; }
+  @keyframes trueEndPop {
+    0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-5deg); }
+    100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+  }
+  @keyframes trueEndFloat {
+    0%, 100% { transform: translateX(-50%) translateY(0) rotate(-.6deg); }
+    50% { transform: translateX(-50%) translateY(-7px) rotate(.6deg); }
+  }
+
+  .steam { animation: steamUp 3.4s ease-in-out infinite; opacity: 0; }
+  .steam.s2 { animation-delay: 1.15s; }
+  .steam.s3 { animation-delay: 2.3s; }
+  @keyframes steamUp {
+    0% { transform: translateY(5px); opacity: 0; }
+    35% { opacity: .8; }
+    100% { transform: translateY(-18px); opacity: 0; }
+  }
+  .wind {
+    fill: none; stroke: #93b7c6; stroke-width: 3.4; stroke-linecap: round;
+    stroke-dasharray: 11 15; opacity: .85;
+    animation: windFlow .42s linear infinite;
+  }
+  @keyframes windFlow { to { stroke-dashoffset: -26; } }
+  #poyonBody { animation: breathe 3.6s ease-in-out infinite; transform-origin: 0 38px; }
+  @keyframes breathe { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.028,.972); } }
+  /* fast asleep: slower, deeper breathing; stirs a little near waking */
+  #poyonBody.sleeping { animation: breatheSlow 4.6s ease-in-out infinite; }
+  @keyframes breatheSlow { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.045,.935); } }
+  #poyonBody.sleeping.stirring { animation: stir .55s ease-in-out infinite; }
+  @keyframes stir {
+    0%,100% { transform: rotate(-2.2deg) scale(1,1); }
+    50% { transform: rotate(2.2deg) scale(1.03,.96); }
+  }
+  .zzz {
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
+    font-weight: 800; fill: #7d97ad; opacity: 0;
+    animation: zzzFloat 2.7s ease-in-out infinite;
+  }
+  .zzz.z1 { font-size: 16px; }
+  .zzz.z2 { font-size: 21px; animation-delay: .9s; }
+  .zzz.z3 { font-size: 27px; animation-delay: 1.8s; }
+  @keyframes zzzFloat {
+    0% { transform: translate(0, 7px); opacity: 0; }
+    35% { opacity: .95; }
+    100% { transform: translate(11px, -17px); opacity: 0; }
+  }
+  /* a mikan bumped into poyon: squash, stretch, settle back */
+  #poyonBody.jelly { animation: poyonJelly .95s ease-out; }
+  @keyframes poyonJelly {
+    0% { transform: scale(1,1); }
+    18% { transform: scale(1.16,.8); }
+    38% { transform: scale(.93,1.1); }
+    55% { transform: scale(1.06,.94); }
+    72% { transform: scale(.98,1.03); }
+    100% { transform: scale(1,1); }
+  }
+
+  .spark {
+    transform-box: fill-box; transform-origin: center;
+    animation: sparkPop .74s ease-out forwards;
+  }
+  @keyframes sparkPop {
+    0% { transform: scale(.2) rotate(0deg); opacity: 0; }
+    35% { opacity: 1; }
+    100% { transform: scale(1.3) rotate(38deg) translateY(-6px); opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .steam, #poyonBody, #poyonBody.jelly, #poyonBody.sleeping, #poyonBody.sleeping.stirring,
+    .spark, .wind, .reset-btn, .combo-badge.show, .true-end.show, .zzz { animation: none; }
+    .combo-badge.show { opacity: 1; }
+    .zzz { opacity: .85; }
+    .steam { opacity: .45; }
+    .spark { opacity: .85; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="stage" id="stage" role="button" tabindex="0" aria-label="タップでみかんを落として積む">
+    <h1>みかん山</h1>
+    <button type="button" class="reset-btn" id="resetBtn">さいしょから</button>
+    <div class="combo-badge" id="comboBadge" hidden></div>
+    <div class="true-end" id="trueEnd" hidden>
+      <div class="true-end-title">トゥルーエンド</div>
+      <div class="true-end-sub">6段のみかん山🍊</div>
+    </div>
+    <svg viewBox="0 0 400 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#faf0da"/>
+          <stop offset="1" stop-color="#f3e2c2"/>
+        </linearGradient>
+        <radialGradient id="mikanGrad" cx=".36" cy=".3" r=".88">
+          <stop offset="0" stop-color="#ffb35c"/>
+          <stop offset=".55" stop-color="#f68a1f"/>
+          <stop offset="1" stop-color="#dd6a08"/>
+        </radialGradient>
+        <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c89254"/>
+          <stop offset="1" stop-color="#a06c34"/>
+        </linearGradient>
+        <linearGradient id="futon" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2e5d4b"/>
+          <stop offset="1" stop-color="#21473a"/>
+        </linearGradient>
+        <clipPath id="futonClip">
+          <path d="M32 552 L282 552 L308 674 Q157 696 6 674 Z"/>
+        </clipPath>
+
+        <!-- one mikan, centered on 0,0, radius 27 -->
+        <g id="mikanShape">
+          <circle r="27" fill="url(#mikanGrad)"/>
+          <circle cx="-9" cy="8" r="1.7" fill="#d96a08" opacity=".5"/>
+          <circle cx="10" cy="12" r="1.5" fill="#d96a08" opacity=".45"/>
+          <circle cx="15" cy="-3" r="1.4" fill="#d96a08" opacity=".4"/>
+          <circle cx="-16" cy="-5" r="1.4" fill="#d96a08" opacity=".35"/>
+          <ellipse cx="-9.5" cy="-11" rx="8.5" ry="5.5" fill="#fff" opacity=".38" transform="rotate(-32 -9.5 -11)"/>
+          <path d="M0 -26 Q1 -32 5 -34" stroke="#6d4c22" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <path d="M3 -32 Q19 -41 27 -32 Q17 -22 3 -32 Z" fill="#4d8a3d"/>
+          <path d="M4 -32 Q15 -35 25 -32" stroke="#3a6e2d" stroke-width="1.7" fill="none"/>
+        </g>
+
+      </defs>
+
+      <!-- cream room -->
+      <rect width="400" height="720" fill="url(#wall)"/>
+      <rect y="508" width="400" height="212" fill="#dcbf92"/>
+      <rect y="508" width="400" height="7" fill="#c9a978"/>
+      <g stroke="#cdb083" stroke-width="2" opacity=".7">
+        <line x1="0" y1="578" x2="400" y2="578"/>
+        <line x1="0" y1="652" x2="400" y2="652"/>
+        <line x1="96" y1="508" x2="76" y2="720"/>
+        <line x1="252" y1="508" x2="272" y2="720"/>
+      </g>
+      <ellipse cx="200" cy="690" rx="196" ry="20" fill="#c9a978" opacity=".35"/>
+
+      <!-- kotatsu futon (deep green) -->
+      <path d="M32 552 L282 552 L308 674 Q157 696 6 674 Z" fill="url(#futon)"/>
+      <g clip-path="url(#futonClip)">
+        <g fill="#e9d9ae" opacity=".28">
+          <circle cx="74" cy="600" r="5"/><circle cx="136" cy="626" r="5"/><circle cx="200" cy="600" r="5"/>
+          <circle cx="256" cy="630" r="5"/><circle cx="104" cy="660" r="5"/><circle cx="228" cy="664" r="5"/>
+          <circle cx="44" cy="644" r="5"/>
+        </g>
+        <path d="M28 572 Q157 594 288 572 L292 600 Q157 622 24 600 Z" fill="#1b3d31" opacity=".5"/>
+      </g>
+      <!-- kotatsu tabletop -->
+      <rect x="18" y="526" width="278" height="30" rx="12" fill="url(#wood)"/>
+      <rect x="18" y="526" width="278" height="10" rx="5" fill="#dda968"/>
+      <path d="M38 546 q58 -5 114 0 M186 548 q52 -4 92 -1" stroke="#8a5c2c" stroke-width="2" fill="none" opacity=".55"/>
+
+      <!-- tea cup with steam -->
+      <g transform="translate(60 516) scale(1.3)">
+        <path class="steam" d="M-7 -18 q4 -7 0 -14 q-4 -6 0 -12" stroke="#b9a888" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        <path class="steam s2" d="M2 -19 q4 -7 0 -14 q-4 -6 0 -12" stroke="#b9a888" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        <path class="steam s3" d="M11 -18 q4 -7 0 -14 q-4 -6 0 -12" stroke="#b9a888" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        <path d="M-16 -13 h32 l-4.5 23 q-11.5 5.5 -23 0 Z" fill="#efe7d6"/>
+        <ellipse cx="0" cy="-13" rx="16" ry="4.4" fill="#7d9b57"/>
+        <path d="M-15 1 q15 5.5 30 0" stroke="#2e5d4b" stroke-width="3.2" fill="none"/>
+      </g>
+
+      <!-- stacked mikans / active mikan -->
+      <g id="pile"><g id="bonds"></g></g>
+      <g id="effects"></g>
+      <g id="active"></g>
+
+      <!-- poyon, right of the kotatsu -->
+      <ellipse cx="340" cy="660" rx="44" ry="11" fill="#c9a978" opacity=".55"/>
+      <g id="poyon" transform="translate(340 612)">
+        <ellipse cx="-18" cy="39" rx="13" ry="7" fill="#f2dd8e"/>
+        <ellipse cx="18" cy="39" rx="13" ry="7" fill="#f2dd8e"/>
+        <g id="poyonBody">
+          <circle r="40" fill="#fbe3e6"/>
+          <ellipse cx="-14" cy="-16" rx="14" ry="9.5" fill="#fff" opacity=".55" transform="rotate(-28 -14 -16)"/>
+          <g id="eyesOpen">
+            <circle id="eyeL" cx="-12" cy="-3" r="3.2" fill="#4a3a3a"/>
+            <circle id="eyeR" cx="12" cy="-3" r="3.2" fill="#4a3a3a"/>
+          </g>
+          <g id="eyesHappy" style="display:none" stroke="#4a3a3a" stroke-width="2.8" fill="none" stroke-linecap="round">
+            <path d="M-17 -2 Q-12 -8 -7 -2"/>
+            <path d="M7 -2 Q12 -8 17 -2"/>
+          </g>
+          <g id="eyesClosed" style="display:none" stroke="#4a3a3a" stroke-width="2.8" fill="none" stroke-linecap="round">
+            <path d="M-17 -4 Q-12 1 -7 -4"/>
+            <path d="M7 -4 Q12 1 17 -4"/>
+          </g>
+          <path id="mouth" d="M-3.5 7 Q0 10.5 3.5 7" stroke="#4a3a3a" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+          <g id="mouthOpen" style="display:none">
+            <ellipse cx="-16" cy="10" rx="15" ry="17" fill="#8a3b46"/>
+            <ellipse cx="-16" cy="18" rx="9" ry="7" fill="#e88a97"/>
+          </g>
+          <g id="cheeks" style="display:none" fill="#f6b8c1" opacity=".75">
+            <ellipse cx="-26" cy="13" rx="7" ry="4.5"/>
+            <ellipse cx="26" cy="13" rx="7" ry="4.5"/>
+          </g>
+        </g>
+      </g>
+      <g id="zzz" style="display:none" aria-hidden="true">
+        <text class="zzz z1" x="336" y="558">z</text>
+        <text class="zzz z2" x="350" y="534">Z</text>
+        <text class="zzz z3" x="363" y="506">Z</text>
+      </g>
+    </svg>
+    <p class="sr-only" id="live" aria-live="polite"></p>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var stage = document.getElementById("stage");
+  var pileEl = document.getElementById("pile");
+  var bondsEl = document.getElementById("bonds");
+  var effectsEl = document.getElementById("effects");
+  var activeEl = document.getElementById("active");
+  var eyeL = document.getElementById("eyeL");
+  var eyeR = document.getElementById("eyeR");
+  var eyesOpen = document.getElementById("eyesOpen");
+  var eyesHappy = document.getElementById("eyesHappy");
+  var eyesClosed = document.getElementById("eyesClosed");
+  var zzzEl = document.getElementById("zzz");
+  var trueEndEl = document.getElementById("trueEnd");
+  var mouth = document.getElementById("mouth");
+  var poyon = document.getElementById("poyon");
+  var poyonBody = document.getElementById("poyonBody");
+  var mouthOpen = document.getElementById("mouthOpen");
+  var cheeks = document.getElementById("cheeks");
+  var live = document.getElementById("live");
+  var resetBtn = document.getElementById("resetBtn");
+  var comboBadge = document.getElementById("comboBadge");
+
+  var R = 25;                       // a touch smaller, so five fit in the base row
+  var TABLE_TOP = 526;              // tabletop surface y
+  var TABLE_L = 26, TABLE_R = 288;  // mikan center range that lands on the table
+  var BASE_Y = TABLE_TOP - R + 2;   // 503
+  var FLOOR_Y = 678;
+  var AIM_Y = 122, CENTER = 157, AMP = 138;
+  var TOUCH = R * 2;                // center distance when two mikans touch
+  var PAIR_TOLERANCE = 13;          // how far off the exact middle still nestles in
+  var BASE_SNAP = 25;               // nearer the empty spot beside a neighbor than
+                                    // its center: tabletop drop, pulls in and sticks
+
+  var placed = [];       // mikans resting on the table / in the pyramid
+  var bondMarks = [];    // [{a, b, el}] little glue dots where mikans stuck
+  var placedSeq = 0;
+  var cur = null;        // active mikan
+  var state = "aim";     // aim | fall | roll | settle | eat | feed | trueend
+  var phase = Math.random() * Math.PI * 2;
+  var swingSpeed = 1.0;  // rad/s, re-rolled (always slow) for each mikan
+  var wobble = 0;        // mountain wobble amplitude, decays
+  var wobbleT = 0;
+  var eatAnim = null;
+  var feedAnim = null;
+  // hidden route: with four tiers up, five mikans fed to poyon put it
+  // to sleep for ten seconds; a sixth tier finished in that window
+  // is the true end. No signposting anywhere on the page.
+  var feedCount = 0;
+  var sleeping = false;
+  var sleepEndAt = 0;
+  var wakePending = false;   // woke mid-fall/roll: eat once things settle
+  var eyeBaseR = 3.2;        // shrinks as poyon gets sleepier
+  var trueEndT = 0;
+  var combo = 0;           // consecutive successes on the 2nd tier and up;
+                           // base-tier drops neither build nor break it
+  var comboTimer = null;
+  var lastPoyonHit = 0;    // timestamp, so one bump doesn't retrigger every frame
+  var generation = 0;      // bumped on reset, so pending timers from the
+                           // finished mountain can't fire into the new one
+  var lastT = performance.now();
+
+  /* ---------- soft "pon" ---------- */
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function pon(freq, gain) {
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.16);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + 0.25);
+  }
+  function poyonSound() {   // springy "poyon" when a mikan bumps into poyon
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(165, t);
+    o.frequency.exponentialRampToValueAtTime(470, t + 0.09);
+    o.frequency.exponentialRampToValueAtTime(255, t + 0.24);
+    o.frequency.exponentialRampToValueAtTime(340, t + 0.34);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.13, t + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + 0.42);
+  }
+  function pita() {   // small two-note "stuck!" sound
+    pon(560, 0.07);
+    setTimeout(function () { pon(845, 0.055); }, 75);
+  }
+  function comboSound(n) {   // rising sparkle, brighter as the combo grows;
+                             // the excitement tops out at 5コンボ
+    if (!audioCtx) return;
+    var level = Math.min(n, 5);
+    var start = audioCtx.currentTime + 0.17;   // just after the landing "pita"
+    var base = 620 + (level - 3) * 85;         // 3コンボ: 620Hz … 5コンボ: 790Hz
+    var ratios = [1, 1.25, 1.5, 2, 2.5, 3];
+    var count = level;                          // 3 notes at 3コンボ, 5 at 5コンボ
+    for (var i = 0; i < count; i++) {
+      (function (i) {
+        var t = start + i * 0.085;
+        var freq = base * ratios[i];
+        var dur = i === count - 1 ? 0.42 : 0.26;
+        var gain = 0.065 + (level - 3) * 0.012;
+        [[1, gain], [2, gain * 0.3]].forEach(function (partial) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "triangle";
+          o.frequency.setValueAtTime(freq * partial[0], t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(partial[1], t + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t); o.stop(t + dur + 0.05);
+        });
+      })(i);
+    }
+  }
+  function completeSound() {   // bright rising arpeggio: the mountain is done
+    if (!audioCtx) return;
+    var start = audioCtx.currentTime + 0.09;   // just after the landing "pita"
+    var notes = [
+      { freq: 523.25, at: 0.00, dur: 0.34, gain: 0.10 },   // C5
+      { freq: 659.25, at: 0.13, dur: 0.34, gain: 0.10 },   // E5
+      { freq: 783.99, at: 0.26, dur: 0.38, gain: 0.11 },   // G5
+      { freq: 1046.50, at: 0.39, dur: 0.62, gain: 0.13 },  // C6, held a little
+      { freq: 659.25, at: 0.39, dur: 0.55, gain: 0.045 },  // soft chord under it
+      { freq: 783.99, at: 0.39, dur: 0.55, gain: 0.045 }
+    ];
+    notes.forEach(function (note) {
+      var t = start + note.at;
+      // bell-like tone: fundamental plus a quiet octave partial
+      [[1, note.gain], [2, note.gain * 0.28]].forEach(function (partial) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(note.freq * partial[0], t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(partial[1], t + 0.016);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + note.dur + 0.05);
+      });
+    });
+  }
+  function suckSound(dur) {   // rising rush of air while poyon inhales
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime;
+    var len = Math.floor(audioCtx.sampleRate * dur);
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(320, t);
+    filter.frequency.exponentialRampToValueAtTime(1500, t + dur * 0.85);
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+    src.start(t); src.stop(t + dur);
+  }
+  function gulpSound() {   // one satisfied swallow
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(520, t);
+    o.frequency.exponentialRampToValueAtTime(150, t + 0.22);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + 0.35);
+  }
+  function sleepSound() {   // two soft descending notes, lights out
+    pon(392, 0.07);
+    setTimeout(function () { pon(262, 0.08); }, 260);
+  }
+  function trueEndSound() {   // the full fanfare, higher and longer
+    if (!audioCtx) return;
+    var start = audioCtx.currentTime + 0.09;
+    var notes = [
+      { freq: 523.25, at: 0.00, dur: 0.34, gain: 0.10 },   // C5
+      { freq: 659.25, at: 0.13, dur: 0.34, gain: 0.10 },   // E5
+      { freq: 783.99, at: 0.26, dur: 0.38, gain: 0.11 },   // G5
+      { freq: 1046.50, at: 0.39, dur: 0.40, gain: 0.12 },  // C6
+      { freq: 783.99, at: 0.62, dur: 0.30, gain: 0.09 },   // G5
+      { freq: 1046.50, at: 0.78, dur: 0.42, gain: 0.12 },  // C6
+      { freq: 1318.51, at: 0.95, dur: 0.95, gain: 0.13 },  // E6, held
+      { freq: 659.25, at: 0.95, dur: 0.9, gain: 0.045 },   // soft chord
+      { freq: 1046.50, at: 0.95, dur: 0.9, gain: 0.045 }
+    ];
+    notes.forEach(function (note) {
+      var t = start + note.at;
+      [[1, note.gain], [2, note.gain * 0.28]].forEach(function (partial) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(note.freq * partial[0], t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(partial[1], t + 0.016);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + note.dur + 0.05);
+      });
+    });
+  }
+
+  /* ---------- mikan factory ---------- */
+  var TINTS = [null, "#ff5a00", "#ffc400", null, "#e83e00", null, "#ffb300"];
+  var tintCount = 0;
+  function makeMikan(parent, x, y) {
+    var g = document.createElementNS(SVGNS, "g");
+    var inner = document.createElementNS(SVGNS, "g");
+    var use = document.createElementNS(SVGNS, "use");
+    use.setAttribute("href", "#mikanShape");
+    use.setAttribute("transform", "scale(" + (R / 27) + ")");  // shape is drawn at r=27
+    inner.appendChild(use);
+    var tint = TINTS[tintCount++ % TINTS.length];
+    if (tint) {
+      var c = document.createElementNS(SVGNS, "circle");
+      c.setAttribute("r", R);
+      c.setAttribute("fill", tint);
+      c.setAttribute("opacity", "0.15");
+      inner.appendChild(c);
+    }
+    g.appendChild(inner);
+    g.setAttribute("transform", "translate(" + x + " " + y + ")");
+    parent.appendChild(g);
+    return {
+      g: g, inner: inner, x: x, y: y, vx: 0, vy: 0, rot: 0,
+      level: 0, supports: [], links: [], seq: 0
+    };
+  }
+  function place(m) {
+    m.g.setAttribute("transform",
+      "translate(" + m.x.toFixed(1) + " " + m.y.toFixed(1) + ") rotate(" + m.rot.toFixed(1) + ")");
+  }
+
+  function maxPlacedLevel() {
+    return placed.reduce(function (best, m) {
+      return Math.max(best, m.level);
+    }, -1);
+  }
+  function hasFourTiers() {   // a mikan resting on the fourth tier or above
+    return maxPlacedLevel() >= 3;
+  }
+  function canFeed() {
+    return !sleeping && state !== "trueend" && feedCount < 5 && hasFourTiers();
+  }
+
+  function spawn() {
+    // poyon woke while a mikan was still falling or rolling: if five
+    // tiers or more are standing, it eats the top one before play resumes
+    if (wakePending) {
+      wakePending = false;
+      if (!sleeping && maxPlacedLevel() >= 4) { startEating(); return; }
+    }
+    activeEl.innerHTML = "";
+    cur = makeMikan(activeEl, CENTER, AIM_Y);
+    swingSpeed = 0.85 + Math.random() * 0.4;   // a little different each time, always slow
+    state = "aim";
+  }
+
+  /* ---------- where can a dropped mikan rest? ---------- */
+  function dist(ax, ay, bx, by) {
+    var dx = ax - bx, dy = ay - by;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function occupied(x, y) {
+    return placed.some(function (m) { return dist(x, y, m.x, m.y) < TOUCH - 7; });
+  }
+  // Would the falling mikan clip a resting one before reaching landY?
+  function pathBlocked(x, landY, ignore) {
+    return placed.some(function (m) {
+      if (ignore.indexOf(m) >= 0) return false;
+      var dx = x - m.x;
+      if (Math.abs(dx) >= TOUCH - 4) return false;
+      var contactY = m.y - Math.sqrt(TOUCH * TOUCH - dx * dx);
+      return contactY < landY - 6;
+    });
+  }
+
+  // 2nd tier and up: only the pocket between two touching mikans holds.
+  function findPairLanding(x) {
+    var best = null;
+    for (var i = 0; i < placed.length; i++) {
+      for (var j = i + 1; j < placed.length; j++) {
+        var a = placed[i], b = placed[j];
+        if (a.level !== b.level || Math.abs(a.y - b.y) > 6) continue;
+        var left = a.x < b.x ? a : b, right = a.x < b.x ? b : a;
+        var gap = right.x - left.x;
+        // wider pairs still wedge: the newcomer rests touching both,
+        // just lower in the V between them
+        if (gap < TOUCH - 8 || gap > TOUCH * 1.84) continue;
+        var mid = (left.x + right.x) / 2;
+        var err = Math.abs(x - mid);
+        if (err > PAIR_TOLERANCE) continue;
+        var landY = (left.y + right.y) / 2 -
+          Math.sqrt(Math.max(0, TOUCH * TOUCH - (gap / 2) * (gap / 2)));
+        if (occupied(mid, landY)) continue;
+        if (pathBlocked(x, landY, [left, right])) continue;
+        if (!best || landY < best.landY - 1 ||
+            (Math.abs(landY - best.landY) <= 1 && err < best.err)) {
+          best = {
+            landX: mid, landY: landY, err: err,
+            level: left.level + 1, supports: [left, right]
+          };
+        }
+      }
+    }
+    return best;
+  }
+
+  // 1st tier: anywhere on the tabletop is stable and sticks. Dropping
+  // onto a resting mikan never bounces either: the newcomer shifts to
+  // the nearest empty tabletop spot (snugly beside a neighbor when it
+  // lands near one, so a row and its pockets can form). Only a
+  // genuinely full tabletop, with no empty spot at all, bounces.
+  function baseFeasible(x) {
+    if (x < TABLE_L || x > TABLE_R) return false;
+    return placed.every(function (m) {
+      return dist(x, BASE_Y, m.x, m.y) >= TOUCH - 0.5;
+    });
+  }
+  function findBaseLanding(x) {
+    if (x < TABLE_L || x > TABLE_R) return null;
+    // snug beside a neighbor when dropped near that slot
+    var snapX = null, snapErr = BASE_SNAP + 1;
+    placed.forEach(function (m) {
+      if (m.level !== 0) return;
+      [-1, 1].forEach(function (dir) {
+        var slot = m.x + dir * TOUCH;
+        var err = Math.abs(x - slot);
+        if (err <= BASE_SNAP && err < snapErr && baseFeasible(slot)) {
+          snapErr = err;
+          snapX = slot;
+        }
+      });
+    });
+    if (snapX !== null) {
+      return { landX: snapX, landY: BASE_Y, level: 0, supports: [] };
+    }
+    if (baseFeasible(x)) {
+      return { landX: x, landY: BASE_Y, level: 0, supports: [] };
+    }
+    // overlapping a resting mikan: nearest empty tabletop spot,
+    // found by cutting every resting mikan's span out of the tabletop
+    var intervals = [[TABLE_L, TABLE_R]];
+    placed.forEach(function (m) {
+      var dy = BASE_Y - m.y;
+      if (Math.abs(dy) >= TOUCH) return;
+      var half = Math.sqrt(TOUCH * TOUCH - dy * dy);
+      var lo = m.x - half, hi = m.x + half;
+      var next = [];
+      intervals.forEach(function (iv) {
+        if (hi < iv[0] || lo > iv[1]) { next.push(iv); return; }
+        if (lo >= iv[0]) next.push([iv[0], Math.min(lo, iv[1])]);
+        if (hi <= iv[1]) next.push([Math.max(hi, iv[0]), iv[1]]);
+      });
+      intervals = next;
+    });
+    var bestX = null, bestErr = Infinity;
+    intervals.forEach(function (iv) {
+      var cand = Math.max(iv[0], Math.min(iv[1], x));
+      var err = Math.abs(cand - x);
+      // ties go toward the middle of the table
+      if (err < bestErr - 0.01 ||
+          (Math.abs(err - bestErr) <= 0.01 && bestX !== null &&
+           Math.abs(cand - CENTER) < Math.abs(bestX - CENTER))) {
+        bestErr = err;
+        bestX = cand;
+      }
+    });
+    if (bestX === null) return null;   // tabletop truly full
+    return { landX: bestX, landY: BASE_Y, level: 0, supports: [] };
+  }
+
+  // First resting mikan the falling one would bump into, if any.
+  function findObstacle(x) {
+    var best = null;
+    placed.forEach(function (m) {
+      var dx = x - m.x;
+      if (Math.abs(dx) >= TOUCH - 4) return;
+      var contactY = m.y - Math.sqrt(TOUCH * TOUCH - dx * dx);
+      if (!best || contactY < best.contactY) {
+        best = { m: m, dx: dx, contactY: contactY };
+      }
+    });
+    return best;
+  }
+
+  /* ---------- drop & landing ---------- */
+  function drop() {
+    if (state !== "aim" || !cur) return;
+    ensureAudio();
+    pon(430, 0.055);
+    state = "fall";
+    cur.vy = 20;
+    cur.vx = 0;
+    var landing = findPairLanding(cur.x) || findBaseLanding(cur.x);
+    if (!landing && canFeed() && cur.x > TABLE_R) {
+      // dropped past the tabletop toward poyon, with four tiers up:
+      // poyon opens its mouth and takes it in (a feeding, not a miss
+      // that rolls away). A drop that could still stack never feeds.
+      cur.outcome = "feed";
+      cur.landY = 440;
+      mouth.style.display = "none";
+      mouthOpen.style.display = "";
+      mouthOpen.setAttribute("transform",
+        "translate(-16 10) scale(0.55) translate(16 -10)");
+      eyesOpen.style.display = "none";
+      eyesClosed.style.display = "none";
+      eyesHappy.style.display = "";
+      return;
+    }
+    if (landing) {
+      cur.outcome = "stack";
+      cur.landX = landing.landX;
+      cur.landY = landing.landY;
+      cur.level = landing.level;
+      cur.supports = landing.supports;
+      return;
+    }
+    var hit = findObstacle(cur.x);
+    if (hit) {
+      // off the middle, or on top of a single mikan: bounce and roll away
+      cur.outcome = "glance";
+      cur.landY = hit.contactY;
+      if (Math.abs(hit.dx) > 4) cur.dir = hit.dx > 0 ? 1 : -1;
+      else if (Math.abs(Math.cos(phase)) > 0.25) cur.dir = Math.cos(phase) > 0 ? 1 : -1;
+      else cur.dir = cur.x < CENTER ? -1 : 1;
+    } else {
+      cur.outcome = "floor";
+      cur.landY = FLOOR_Y;
+      cur.dir = cur.x < CENTER ? -1 : 1;
+    }
+  }
+
+  /* ---------- sticking together ---------- */
+  function sparkle(x, y, scale) {
+    var g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("transform",
+      "translate(" + x.toFixed(1) + " " + y.toFixed(1) + ") scale(" + (scale || 1) + ")");
+    var p = document.createElementNS(SVGNS, "path");
+    p.setAttribute("d",
+      "M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2 Z");
+    p.setAttribute("fill", "#fff3b0");
+    p.setAttribute("stroke", "#e8a33d");
+    p.setAttribute("stroke-width", "1.1");
+    p.setAttribute("class", "spark");
+    g.appendChild(p);
+    effectsEl.appendChild(g);
+    setTimeout(function () { g.remove(); }, 780);
+  }
+
+  function addBond(a, b) {
+    if (a.links.indexOf(b) < 0) { a.links.push(b); b.links.push(a); }
+    var exists = bondMarks.some(function (mark) {
+      return (mark.a === a && mark.b === b) || (mark.a === b && mark.b === a);
+    });
+    if (exists) return;
+    var c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("cx", ((a.x + b.x) / 2).toFixed(1));
+    c.setAttribute("cy", ((a.y + b.y) / 2).toFixed(1));
+    c.setAttribute("r", "4.4");
+    c.setAttribute("fill", "#fff6d8");
+    c.setAttribute("opacity", "0.8");
+    c.setAttribute("stroke", "#f2c66d");
+    c.setAttribute("stroke-width", "1");
+    bondsEl.appendChild(c);
+    bondMarks.push({ a: a, b: b, el: c });
+  }
+
+  function removeBondsFor(m) {
+    bondMarks = bondMarks.filter(function (mark) {
+      if (mark.a === m || mark.b === m) { mark.el.remove(); return false; }
+      return true;
+    });
+    m.links.forEach(function (other) {
+      var i = other.links.indexOf(m);
+      if (i >= 0) other.links.splice(i, 1);
+    });
+    m.links = [];
+  }
+
+  // neighbors lean a touch toward the newcomer, then settle back
+  function pullTogether(landed, neighbors) {
+    var pulls = neighbors.map(function (m) {
+      var d = Math.max(1, dist(landed.x, landed.y, m.x, m.y));
+      return {
+        m: m,
+        dx: (landed.x - m.x) / d * 2.6,
+        dy: (landed.y - m.y) / d * 2.6
+      };
+    });
+    var t0 = performance.now();
+    (function anim(now) {
+      var k = Math.min(1, (now - t0) / 440);
+      var s = Math.sin(k * Math.PI);
+      pulls.forEach(function (p) {
+        if (k < 1) {
+          p.m.inner.setAttribute("transform",
+            "translate(" + (p.dx * s).toFixed(2) + " " + (p.dy * s).toFixed(2) + ")");
+        } else {
+          p.m.inner.removeAttribute("transform");
+        }
+      });
+      if (k < 1) requestAnimationFrame(anim);
+    })(t0);
+  }
+
+  /* ---------- combo: consecutive successes, 2nd tier and up ---------- */
+  function hideCombo() {
+    if (comboTimer) { clearTimeout(comboTimer); comboTimer = null; }
+    comboBadge.classList.remove("show");
+    comboBadge.hidden = true;
+  }
+  function breakCombo() {   // a miss ends the streak
+    combo = 0;
+    hideCombo();
+  }
+  function showCombo(n) {
+    comboBadge.textContent = n + "コンボ🍊";
+    // the badge itself grows a little with the streak (the sound
+    // escalation is the part capped at 5コンボ)
+    comboBadge.style.fontSize = Math.min(29, 19 + (n - 3) * 2) + "px";
+    comboBadge.style.setProperty("--combo-scale",
+      (1 + Math.min(0.22, (n - 3) * 0.045)).toFixed(3));
+    comboBadge.hidden = false;
+    comboBadge.classList.remove("show");
+    void comboBadge.offsetWidth;   // restart the pop animation
+    comboBadge.classList.add("show");
+    if (comboTimer) clearTimeout(comboTimer);
+    comboTimer = setTimeout(hideCombo, 1500);
+  }
+
+  function land() {
+    if (cur.outcome === "feed") { startFeeding(); return; }
+    pon(205, 0.13);
+    if (cur.outcome === "stack") {
+      cur.x = cur.landX;
+      cur.y = cur.landY;
+      cur.rot = 0;
+      place(cur);
+      pileEl.appendChild(cur.g);
+      cur.seq = ++placedSeq;
+      placed.push(cur);
+      var landed = cur;
+      cur = null;
+      wobble = 1; wobbleT = 0;
+      // squash the landed mikan
+      var t0 = performance.now();
+      (function squash(now) {
+        var k = Math.min(1, (now - t0) / 420);
+        var s = Math.sin(k * Math.PI) * (1 - k * 0.45);
+        landed.inner.setAttribute("transform",
+          "scale(" + (1 + 0.16 * s).toFixed(3) + " " + (1 - 0.2 * s).toFixed(3) + ")");
+        if (k < 1) requestAnimationFrame(squash);
+        else landed.inner.removeAttribute("transform");
+      })(t0);
+      // every mikan it touches sticks to it
+      var neighbors = placed.filter(function (m) {
+        return m !== landed && dist(landed.x, landed.y, m.x, m.y) <= TOUCH + 3;
+      });
+      if (neighbors.length) {
+        neighbors.forEach(function (m) {
+          addBond(landed, m);
+          sparkle((landed.x + m.x) / 2, (landed.y + m.y) / 2, 0.95);
+        });
+        pullTogether(landed, neighbors);
+        pita();
+        live.textContent = "みかんがひっつきました";
+      } else if (landed.level === 0) {
+        // stuck to the tabletop itself
+        sparkle(landed.x, landed.y + R - 2, 0.8);
+      }
+      // combo counts only pockets on the 2nd tier and up; the base
+      // tier lines itself up, so it neither builds nor breaks a streak
+      if (landed.level >= 1) {
+        combo++;
+        if (combo >= 3) {
+          showCombo(combo);
+          // on the completing drop the fanfare below takes the lead
+          // (while poyon sleeps there is no fanfare at five tiers,
+          // so the combo sparkle plays instead)
+          if (landed.level < 4 || (landed.level === 4 && sleeping)) {
+            comboSound(combo);
+          }
+          var sparkCount = Math.min(8, combo + 1);
+          for (var s = 0; s < sparkCount; s++) {
+            var sAng = s / sparkCount * Math.PI * 2 + 0.3;
+            sparkle(landed.x + Math.cos(sAng) * 38,
+                    landed.y + Math.sin(sAng) * 32, 1.0);
+          }
+          live.textContent = combo + "コンボ";
+        }
+      }
+      // poyon waits, strictly, until the five-tier mountain is complete:
+      // three or four tiers, or any number of mikans, never tempt it.
+      // Asleep, it does not even stir for five tiers — and a sixth
+      // tier finished before it wakes is the true end.
+      if (landed.level >= 5 && sleeping && performance.now() < sleepEndAt) {
+        startTrueEnd(landed);
+      } else if (landed.level >= 4 && sleeping) {
+        for (var i = 0; i < 6; i++) {
+          var ang = i / 6 * Math.PI * 2 + 0.4;
+          sparkle(landed.x + Math.cos(ang) * 40, landed.y + Math.sin(ang) * 34, 1.15);
+        }
+        live.textContent = "5段のみかん山が完成しました。ぽよんは寝ています";
+        state = "settle";
+        var genSleep = generation;
+        setTimeout(function () { if (genSleep === generation) spawn(); }, 380);
+      } else if (landed.level >= 4) {
+        wakePending = false;   // this eating already answers the waking
+        for (var i2 = 0; i2 < 6; i2++) {
+          var ang2 = i2 / 6 * Math.PI * 2 + 0.4;
+          sparkle(landed.x + Math.cos(ang2) * 40, landed.y + Math.sin(ang2) * 34, 1.15);
+        }
+        live.textContent = "5段のみかん山が完成しました";
+        completeSound();
+        state = "settle";
+        // let the fanfare finish before the sucking sound begins
+        var gen = generation;
+        setTimeout(function () { if (gen === generation) startEating(); }, 1150);
+      } else {
+        state = "settle";
+        var gen2 = generation;
+        setTimeout(function () { if (gen2 === generation) spawn(); }, 380);
+      }
+    } else {
+      // glance / floor: bounce once, then roll away, nothing stuck,
+      // and the combo streak ends here
+      breakCombo();
+      cur.y = cur.landY;
+      cur.vy = cur.outcome === "glance" ? -185 : -135;
+      cur.vx = cur.dir * (150 + Math.random() * 40);
+      state = "roll";
+    }
+  }
+
+  /* ---------- a mikan bumps into poyon: "poyon!" ---------- */
+  var POYON_X = 340, POYON_Y = 612, POYON_R = 40;
+  poyonBody.addEventListener("animationend", function (e) {
+    if (e.animationName === "poyonJelly") poyonBody.classList.remove("jelly");
+  });
+  function poyonJelly() {
+    // restart the CSS jelly wobble (squash, stretch, settle)
+    poyonBody.classList.remove("jelly");
+    void poyonBody.getBoundingClientRect();   // reflow, so it can restart
+    poyonBody.classList.add("jelly");
+    // a brief happy face, then back to watching the next mikan
+    if (eyesOpen.style.display !== "none") {
+      eyesOpen.style.display = "none";
+      eyesHappy.style.display = "";
+      setTimeout(function () {
+        if (state === "eat" || state === "feed" || state === "trueend" || sleeping) return;
+        eyesHappy.style.display = "none";
+        eyesOpen.style.display = "";
+      }, 520);
+    }
+  }
+
+  // Falling or rolling mikans only (never the one being sucked in).
+  // On a hit poyon goes "poyon" and the mikan bounces off: no penalty,
+  // it just rolls away and the next mikan comes as usual.
+  function checkPoyonHit() {
+    if (!cur || (state !== "fall" && state !== "roll")) return false;
+    var now = performance.now();
+    if (now - lastPoyonHit < 320) return false;
+    var dx = cur.x - POYON_X, dy = cur.y - POYON_Y;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    var touchDist = POYON_R + R - 2;
+    if (d >= touchDist || d === 0) return false;
+    var nx = dx / d, ny = dy / d;
+    var vn = cur.vx * nx + cur.vy * ny;
+    if (vn > 60) return false;   // already moving away, not a fresh bump
+    lastPoyonHit = now;
+    // push the mikan back out to poyon's surface
+    cur.x = POYON_X + nx * touchDist;
+    cur.y = POYON_Y + ny * touchDist;
+    if (canFeed()) {
+      // four tiers up, a mikan that reaches poyon gets eaten instead
+      // of bouncing off. Below four tiers (or while it sleeps) the
+      // usual "poyon" bounce below is all that happens.
+      place(cur);
+      startFeeding();
+      return true;
+    }
+    // bounce off along the surface normal
+    if (vn < 0) {
+      cur.vx -= 1.55 * vn * nx;
+      cur.vy -= 1.55 * vn * ny;
+    }
+    // always pop up a little and head away, so it never balances on
+    // poyon's head or stalls the game
+    if (cur.vy > -240) cur.vy = -240;
+    if (cur.vy < -620) cur.vy = -620;
+    var away = Math.abs(dx) > 6 ? (dx > 0 ? 1 : -1)
+      : (cur.vx !== 0 ? (cur.vx > 0 ? 1 : -1) : 1);
+    if (Math.abs(cur.vx) < 130) cur.vx = away * 130;
+    if (cur.vx > 460) cur.vx = 460;
+    if (cur.vx < -460) cur.vx = -460;
+    state = "roll";
+    breakCombo();   // bouncing off poyon is a miss too
+    place(cur);
+    poyonJelly();
+    poyonSound();
+    live.textContent = "みかんがぽよんに当たって、ぽよんとなりました";
+    return true;
+  }
+
+  /* ---------- sucking in the top mikan ---------- */
+  var MOUTH_X = 324, MOUTH_Y = 622;   // poyon's wide-open mouth, facing the pile
+
+  function makeWindLines(fromX, fromY) {
+    var g = document.createElementNS(SVGNS, "g");
+    var dx = MOUTH_X - fromX, dy = MOUTH_Y - fromY;
+    var len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    var ux = dx / len, uy = dy / len, px = -uy, py = ux;
+    [-52, -34, -17, 17, 34, 52].forEach(function (off, i) {
+      var sx = fromX + px * off - ux * 10, sy = fromY + py * off - uy * 10;
+      var ex = MOUTH_X + px * off * 0.22 - ux * 16;
+      var ey = MOUTH_Y + py * off * 0.22 - uy * 16;
+      var mx = (sx + ex) / 2 + px * off * 0.35;
+      var my = (sy + ey) / 2 + py * off * 0.35;
+      var path = document.createElementNS(SVGNS, "path");
+      path.setAttribute("d",
+        "M" + sx.toFixed(1) + " " + sy.toFixed(1) +
+        " Q" + mx.toFixed(1) + " " + my.toFixed(1) +
+        " " + ex.toFixed(1) + " " + ey.toFixed(1));
+      path.setAttribute("class", "wind");
+      path.style.animationDelay = (i * 0.07) + "s";
+      g.appendChild(path);
+    });
+    effectsEl.appendChild(g);
+    return g;
+  }
+
+  function startEating() {
+    if (!placed.length) { spawn(); return; }
+    // the highest mikan (the newest, if several share the top)
+    var top = placed.reduce(function (best, m) {
+      if (!best || m.y < best.y - 1 ||
+          (Math.abs(m.y - best.y) <= 1 && m.seq > best.seq)) return m;
+      return best;
+    }, null);
+    placed.splice(placed.indexOf(top), 1);
+    removeBondsFor(top);
+    activeEl.parentNode.appendChild(top.g);   // in front of poyon, shrinking into the mouth
+    cur = top;
+    state = "eat";
+    mouth.style.display = "none";
+    mouthOpen.style.display = "";
+    eyesClosed.style.display = "none";
+    mouthOpen.setAttribute("transform",
+      "translate(-16 10) scale(0.15) translate(16 -10)");
+    eyesOpen.setAttribute("transform", "translate(3 -7)");
+    eyesHappy.setAttribute("transform", "translate(3 -7)");
+    eatAnim = {
+      stage: "tremble", t: 0,
+      fromX: top.x, fromY: top.y,
+      wind: makeWindLines(top.x, top.y)
+    };
+    eatAnim.wind.setAttribute("opacity", "0");
+    suckSound(1.6);
+    live.textContent = "ぽよんが一番上のみかんを吸い込んでいます";
+  }
+
+  function beginSuck() {
+    eatAnim.stage = "suck";
+    eatAnim.t = 0;
+    eatAnim.fromX = cur.x;
+    eatAnim.fromY = cur.y;
+    eyesOpen.style.display = "none";
+    eyesHappy.style.display = "";
+  }
+
+  function gulp() {
+    cur.g.remove();
+    cur = null;
+    if (eatAnim.wind) eatAnim.wind.remove();
+    mouthOpen.style.display = "none";
+    mouth.style.display = "";
+    mouth.setAttribute("d", "M-4.5 6 Q0 13 4.5 6");
+    cheeks.style.display = "";
+    gulpSound();
+    for (var i = 0; i < 5; i++) {
+      var ang = i / 5 * Math.PI * 2 - 0.6;
+      sparkle(340 + Math.cos(ang) * 52, 600 + Math.sin(ang) * 40, 1.05);
+    }
+    eatAnim.stage = "satisfied";
+    eatAnim.t = 0;
+    live.textContent = "ぽよんは満足そうです";
+  }
+
+  function finishEating() {
+    cheeks.style.display = "none";
+    eyesOpen.style.display = "";
+    eyesHappy.style.display = "none";
+    eyesClosed.style.display = "none";
+    eyeL.setAttribute("r", eyeBaseR); eyeR.setAttribute("r", eyeBaseR);
+    eyesOpen.removeAttribute("transform");
+    eyesHappy.removeAttribute("transform");
+    mouth.setAttribute("d", "M-3.5 7 Q0 10.5 3.5 7");
+    poyon.setAttribute("transform", "translate(340 612)");
+    live.textContent = "";
+    spawn();
+  }
+
+  /* ---------- feeding poyon, sleep, and the true end ---------- */
+  function startFeeding() {
+    breakCombo();
+    state = "feed";
+    mouth.style.display = "none";
+    mouthOpen.style.display = "";
+    eyesOpen.style.display = "none";
+    eyesClosed.style.display = "none";
+    eyesHappy.style.display = "";
+    feedAnim = {
+      stage: "chomp", t: 0,
+      fromX: cur.x, fromY: cur.y
+    };
+    suckSound(0.45);
+    live.textContent = "ぽよんがみかんを食べています";
+  }
+
+  function gulpFeed() {
+    cur.g.remove();
+    cur = null;
+    mouthOpen.style.display = "none";
+    mouth.style.display = "";
+    mouth.setAttribute("d", "M-4.5 6 Q0 13 4.5 6");
+    cheeks.style.display = "";
+    gulpSound();
+    poyonJelly();
+    feedCount++;
+    // visibly sleepier with every mikan, no counter anywhere
+    eyeBaseR = Math.max(1.5, 3.2 - feedCount * 0.38);
+    for (var i = 0; i < 4; i++) {
+      var ang = i / 4 * Math.PI * 2 - 0.5;
+      sparkle(340 + Math.cos(ang) * 50, 602 + Math.sin(ang) * 38, 0.95);
+    }
+    feedAnim.stage = "satisfied";
+    feedAnim.t = 0;
+    live.textContent = "ぽよんは満足そうです";
+  }
+
+  function finishFeeding() {
+    cheeks.style.display = "none";
+    mouth.setAttribute("d", "M-3.5 7 Q0 10.5 3.5 7");
+    poyon.setAttribute("transform", "translate(340 612)");
+    feedAnim = null;
+    if (feedCount >= 5) {
+      startSleep();
+    } else {
+      eyesHappy.style.display = "none";
+      eyesOpen.style.display = "";
+      eyeL.setAttribute("r", eyeBaseR); eyeR.setAttribute("r", eyeBaseR);
+      spawn();
+    }
+  }
+
+  function startSleep() {
+    sleeping = true;
+    wakePending = false;
+    sleepEndAt = performance.now() + 10000;   // ten seconds, no more
+    eyesOpen.style.display = "none";
+    eyesHappy.style.display = "none";
+    eyesClosed.style.display = "";
+    cheeks.style.display = "";
+    mouth.setAttribute("d", "M-2.5 8 Q0 11 2.5 8");
+    zzzEl.style.display = "";
+    poyonBody.classList.add("sleeping");
+    sleepSound();
+    live.textContent = "ぽよんは寝ています";
+    spawn();
+  }
+
+  function wakeUp() {
+    sleeping = false;
+    feedCount = 0;
+    eyeBaseR = 3.2;
+    eyeL.setAttribute("r", eyeBaseR); eyeR.setAttribute("r", eyeBaseR);
+    zzzEl.style.display = "none";
+    poyonBody.classList.remove("sleeping");
+    poyonBody.classList.remove("stirring");
+    cheeks.style.display = "none";
+    mouth.setAttribute("d", "M-3.5 7 Q0 10.5 3.5 7");
+    eyesClosed.style.display = "none";
+    eyesHappy.style.display = "none";
+    eyesOpen.style.display = "";
+    pon(660, 0.08);
+    live.textContent = "ぽよんが起きました";
+    if (state === "aim" && maxPlacedLevel() >= 4) {
+      // five tiers or more are standing: business as usual
+      if (cur) { cur.g.remove(); cur = null; }
+      activeEl.innerHTML = "";
+      startEating();
+    } else if (state === "fall" || state === "roll" ||
+               state === "settle" || state === "eat" || state === "feed") {
+      // let the mikan in play resolve first; spawn() then checks
+      // whether a five-tier mountain is waiting to be eaten
+      wakePending = true;
+    }
+  }
+
+  function startTrueEnd(landed) {
+    sleeping = false;
+    wakePending = false;
+    feedCount = 0;
+    eyeBaseR = 3.2;
+    eyeL.setAttribute("r", eyeBaseR); eyeR.setAttribute("r", eyeBaseR);
+    zzzEl.style.display = "none";
+    poyonBody.classList.remove("sleeping");
+    poyonBody.classList.remove("stirring");
+    hideCombo();
+    // poyon wakes to the finished mountain, delighted, and leaves it be
+    eyesOpen.style.display = "none";
+    eyesClosed.style.display = "none";
+    eyesHappy.style.display = "";
+    cheeks.style.display = "";
+    mouth.style.display = "";
+    mouthOpen.style.display = "none";
+    mouth.setAttribute("d", "M-5 5 Q0 14 5 5");
+    state = "trueend";
+    trueEndT = 0;
+    trueEndEl.hidden = false;
+    trueEndEl.classList.remove("show");
+    void trueEndEl.offsetWidth;   // restart the pop animation
+    trueEndEl.classList.add("show");
+    trueEndSound();
+    live.textContent = "トゥルーエンド。6段のみかん山が完成しました";
+    var gen = generation;
+    for (var i = 0; i < 7; i++) {
+      (function (i) {
+        setTimeout(function () {
+          if (gen !== generation) return;
+          var cx = landed.x + Math.cos(i * 2.4) * (46 + i * 9);
+          var cy = landed.y + Math.sin(i * 2.4) * (36 + i * 7) + i * 16;
+          for (var s = 0; s < 6; s++) {
+            var ang = s / 6 * Math.PI * 2 + i * 0.7;
+            sparkle(cx + Math.cos(ang) * 34, cy + Math.sin(ang) * 28, 1.15);
+          }
+        }, i * 190);
+      })(i);
+    }
+  }
+
+  /* ---------- さいしょから: clear the mountain, start over ---------- */
+  function resetGame() {
+    generation++;            // cancel any pending eating / spawn timers
+    breakCombo();
+    placed.forEach(function (m) { m.g.remove(); });
+    placed = [];
+    bondMarks = [];
+    bondsEl.innerHTML = "";
+    effectsEl.innerHTML = "";
+    if (cur) { cur.g.remove(); cur = null; }   // also the one mid-suck, if any
+    activeEl.innerHTML = "";
+    eatAnim = null;
+    feedAnim = null;
+    feedCount = 0;
+    sleeping = false;
+    wakePending = false;
+    eyeBaseR = 3.2;
+    eyeL.setAttribute("r", eyeBaseR); eyeR.setAttribute("r", eyeBaseR);
+    zzzEl.style.display = "none";
+    trueEndEl.hidden = true;
+    trueEndEl.classList.remove("show");
+    wobble = 0;
+    pileEl.removeAttribute("transform");
+    placedSeq = 0;
+    tintCount = 0;
+    // poyon back to its usual face, wherever the eating left it
+    mouthOpen.style.display = "none";
+    mouth.style.display = "";
+    mouth.setAttribute("d", "M-3.5 7 Q0 10.5 3.5 7");
+    cheeks.style.display = "none";
+    eyesOpen.style.display = "";
+    eyesHappy.style.display = "none";
+    eyesClosed.style.display = "none";
+    eyesOpen.removeAttribute("transform");
+    eyesHappy.removeAttribute("transform");
+    poyonBody.classList.remove("jelly");
+    poyonBody.classList.remove("sleeping");
+    poyonBody.classList.remove("stirring");
+    poyon.setAttribute("transform", "translate(340 612)");
+    live.textContent = "さいしょから積めます";
+    ensureAudio();
+    pon(520, 0.07);
+    spawn();
+    stage.focus({ preventScroll: true });
+  }
+
+  /* ---------- main loop ---------- */
+  function step(now) {
+    var dt = Math.min(0.033, (now - lastT) / 1000);
+    lastT = now;
+
+    // ten seconds of sleep, then poyon wakes whatever is in play;
+    // it stirs a little in the last two seconds
+    if (sleeping) {
+      var sleepLeft = sleepEndAt - now;
+      if (sleepLeft <= 0) wakeUp();
+      else if (sleepLeft < 2000) poyonBody.classList.add("stirring");
+      else poyonBody.classList.remove("stirring");
+    }
+
+    // mountain wobble after a landing
+    if (wobble > 0.002) {
+      wobbleT += dt;
+      wobble *= Math.pow(0.06, dt);
+      var baseRow = placed.filter(function (m) { return m.level === 0; });
+      var pivotX = baseRow.length
+        ? baseRow.reduce(function (sum, m) { return sum + m.x; }, 0) / baseRow.length
+        : CENTER;
+      var ang = Math.sin(wobbleT * 11) * 1.5 * wobble;
+      pileEl.setAttribute("transform", "rotate(" + ang.toFixed(3) + " " + pivotX.toFixed(1) + " " + (BASE_Y + R) + ")");
+    } else if (pileEl.hasAttribute("transform")) {
+      pileEl.removeAttribute("transform");
+    }
+
+    if (cur && state === "aim") {
+      phase += dt * swingSpeed;
+      cur.x = CENTER + Math.sin(phase) * AMP;
+      cur.y = AIM_Y + Math.sin(now / 460) * 4;
+      cur.rot = Math.sin(phase) * 8;
+      place(cur);
+    } else if (cur && state === "fall") {
+      cur.vy += 1450 * dt;
+      cur.y += cur.vy * dt;
+      // a mikan headed for a pocket (or a snug tabletop spot) eases into it
+      if (cur.outcome === "stack") {
+        cur.x += (cur.landX - cur.x) * Math.min(1, dt * 6.5);
+      }
+      cur.rot *= Math.pow(0.02, dt);
+      if (checkPoyonHit()) { /* bounced off poyon, now rolling away */ }
+      else if (cur.y >= cur.landY) land();
+      else place(cur);
+    } else if (cur && state === "roll") {
+      var prevY = cur.y;
+      cur.vy += 1450 * dt;
+      cur.x += cur.vx * dt;
+      cur.y += cur.vy * dt;
+      cur.rot += cur.vx * dt * 2.1;
+      if (!checkPoyonHit()) {
+        // the tabletop only catches mikans that were above it; one
+        // already below it (bounced off poyon, say) rolls on the floor
+        var onTable = cur.x > 6 && cur.x < 306 && prevY <= BASE_Y + 2;
+        var floorY = onTable ? BASE_Y : FLOOR_Y;
+        if (cur.y >= floorY) {
+          cur.y = floorY;
+          if (Math.abs(cur.vy) > 230) {
+            cur.vy = -cur.vy * 0.36;
+          } else {
+            cur.vy = 0;
+            // keep rolling off the edge, gently
+            if (Math.abs(cur.vx) < 130) cur.vx = (cur.vx < 0 ? -1 : 1) * 130;
+          }
+        }
+        place(cur);
+        if (cur.x < -45 || cur.x > 445) {
+          cur.g.remove();
+          cur = null;
+          spawn();
+        }
+      }
+    } else if (state === "eat" && eatAnim) {
+      eatAnim.t += dt;
+      if (eatAnim.stage === "tremble" && cur) {
+        var tk = Math.min(1, eatAnim.t / 0.75);
+        var ms = 0.15 + 0.85 *
+          (1 - Math.pow(1 - Math.min(1, eatAnim.t / 0.32), 3));
+        mouthOpen.setAttribute("transform",
+          "translate(-16 10) scale(" + ms.toFixed(3) + ") translate(16 -10)");
+        if (eatAnim.wind) {
+          eatAnim.wind.setAttribute("opacity",
+            Math.min(1, eatAnim.t / 0.3).toFixed(2));
+        }
+        // the mikan shivers and leans toward the mouth, resisting a little
+        var pull = tk * tk * 9;
+        var dx = MOUTH_X - eatAnim.fromX, dy = MOUTH_Y - eatAnim.fromY;
+        var dl = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+        cur.x = eatAnim.fromX + dx / dl * pull + Math.sin(eatAnim.t * 64) * 2.2 * tk;
+        cur.y = eatAnim.fromY + dy / dl * pull + Math.cos(eatAnim.t * 57) * 1.8 * tk;
+        cur.rot = Math.sin(eatAnim.t * 46) * 4 * tk;
+        place(cur);
+        if (tk >= 1) beginSuck();
+      } else if (eatAnim.stage === "suck" && cur) {
+        var sk = Math.min(1, eatAnim.t / 0.85);
+        var e = sk * sk * (0.35 + 0.65 * sk);   // accelerates into the mouth
+        cur.x = eatAnim.fromX + (MOUTH_X - eatAnim.fromX) * e;
+        cur.y = eatAnim.fromY + (MOUTH_Y - eatAnim.fromY) * e -
+          Math.sin(sk * Math.PI) * 10 * (1 - sk);
+        cur.rot = Math.sin(sk * 9) * 10 * (1 - sk);
+        var sc = 1 - 0.92 * Math.pow(sk, 1.6);   // shrinking as it goes in
+        cur.inner.setAttribute("transform", "scale(" + sc.toFixed(3) + ")");
+        place(cur);
+        if (sk >= 1) gulp();
+      } else if (eatAnim.stage === "satisfied") {
+        var sk2 = Math.min(1, eatAnim.t / 1.05);
+        var hop = -Math.abs(Math.sin(sk2 * Math.PI * 2)) * 7 * (1 - sk2);
+        poyon.setAttribute("transform",
+          "translate(340 " + (612 + hop).toFixed(1) + ")");
+        if (eatAnim.t >= 1.05) finishEating();
+      }
+    } else if (state === "feed" && feedAnim) {
+      feedAnim.t += dt;
+      if (feedAnim.stage === "chomp" && cur) {
+        var fk = Math.min(1, feedAnim.t / 0.42);
+        var fe = fk * fk * (0.35 + 0.65 * fk);   // accelerates into the mouth
+        // arc out around the table corner on the way in
+        var bulge = Math.sin(fk * Math.PI) *
+          (feedAnim.fromX <= MOUTH_X ? 36 : 14);
+        cur.x = feedAnim.fromX + (MOUTH_X - feedAnim.fromX) * fe + bulge;
+        cur.y = feedAnim.fromY + (MOUTH_Y - feedAnim.fromY) * fe;
+        cur.rot = Math.sin(fk * 8) * 12 * (1 - fk);
+        var fsc = 1 - 0.92 * Math.pow(fk, 1.6);
+        cur.inner.setAttribute("transform", "scale(" + fsc.toFixed(3) + ")");
+        var fms = 0.55 + 0.45 * Math.min(1, feedAnim.t / 0.2);
+        mouthOpen.setAttribute("transform",
+          "translate(-16 10) scale(" + fms.toFixed(3) + ") translate(16 -10)");
+        place(cur);
+        if (fk >= 1) gulpFeed();
+      } else if (feedAnim.stage === "satisfied") {
+        var fk2 = Math.min(1, feedAnim.t / 0.55);
+        var fhop = -Math.abs(Math.sin(fk2 * Math.PI * 2)) * 6 * (1 - fk2);
+        poyon.setAttribute("transform",
+          "translate(340 " + (612 + fhop).toFixed(1) + ")");
+        if (feedAnim.t >= 0.55) finishFeeding();
+      }
+    } else if (state === "trueend") {
+      trueEndT += dt;
+      var thop = -Math.abs(Math.sin(trueEndT * 5.2)) * 8 *
+        Math.max(0, 1 - trueEndT / 2.4);
+      poyon.setAttribute("transform",
+        "translate(340 " + (612 + thop).toFixed(1) + ")");
+    }
+
+    // poyon's eyes follow the mikan
+    if (cur && eyesOpen.style.display !== "none") {
+      var lx = Math.max(-3.6, Math.min(3.6, (cur.x - 340) / 52));
+      var ly = Math.max(-2.6, Math.min(2.6, (cur.y - 612) / 150));
+      eyeL.setAttribute("cx", -12 + lx); eyeL.setAttribute("cy", -3 + ly);
+      eyeR.setAttribute("cx", 12 + lx);  eyeR.setAttribute("cy", -3 + ly);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // blinking (not while eating with happy eyes)
+  setInterval(function () {
+    if (eyesOpen.style.display === "none") return;
+    eyeL.setAttribute("r", 0.7); eyeR.setAttribute("r", 0.7);
+    setTimeout(function () {
+      eyeL.setAttribute("r", eyeBaseR); eyeR.setAttribute("r", eyeBaseR);
+    }, 130);
+  }, 3500);
+
+  /* ---------- input ---------- */
+  // the reset button sits inside the stage, but pressing it must
+  // never drop a mikan
+  resetBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  resetBtn.addEventListener("keydown", function (e) { e.stopPropagation(); });
+  resetBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    resetGame();
+  });
+  stage.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    ensureAudio();
+    drop();
+  });
+  stage.addEventListener("keydown", function (e) {
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      ensureAudio();
+      drop();
+    }
+  });
+
+  spawn();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>
