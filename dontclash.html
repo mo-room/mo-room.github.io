@@ -590,6 +590,7 @@ var lastTs=0,shakeT=0;
 var deployedCount=0;
 var activeEvents=[],floaters=[];  /* hidden combos */
 var mergeScanT=0;                 /* giant-skeleton cluster check timer */
+var archerBloomCd=0;              /* archer flower-bloom re-trigger cooldown */
 /* skill: fireball... that turns out to be fireworks */
 var SKILL_CD=18,skillCd=0,watchT=0;
 var skillPhase="idle",skillT=0,rocket=null,sparks=[],fwRings=[],fwFlash=0,burstQueue=[];
@@ -822,6 +823,11 @@ function moveToward(u,dt,sp){
       across the field into a peach basket that pops up in front of
       the opposing king tower (either order; the basket always goes
       to the king tower opposite the giant's side)
+  11. three or more archers gathered -> they form a ring and shoot
+      flower arrows into the sky together; one big flower blooms
+      overhead like a firework, bigger the more archers there are
+      (checked on placement and periodically, so wanderers who
+      drift together count too)
    Team does not matter; the other side joins in just the same.
    When several partners are near, the closest one wins. */
 function floater(x,y,text,col,size){
@@ -938,6 +944,7 @@ function checkHiddenCombo(type,x,y,spawned){
     var gi2=nearestOther(others,"giant",x,y,88);
     if(dr&&(!gi2||dr.d<=gi2.d))startDragonRide(nearestSpawnedTo(dr.u),dr.u);
     else if(gi2)startFlowerCrown(gi2.u,nearestSpawnedTo(gi2.u));
+    else tryArcherBloom(spawned,x,y);
   }else if(type==="babydragon"){
     var ar=nearestOther(others,"archers",x,y,84);
     if(ar)startDragonRide(ar.u,spawned[0]);
@@ -1947,6 +1954,123 @@ function updateGiantMerge(ev,dt){
   }
 }
 
+/* ---- 11. three or more archers bloom a flower in the sky ---- */
+function freeArchers(){
+  return units.filter(function(u){
+    return u.type==="archers"&&!u.event&&u.alpha>0.5&&
+      u.mode!=="gone"&&u.mode!=="home"&&u.mode!=="fadeout";
+  });
+}
+function tryArcherBloom(spawned,x,y){
+  if(state!=="play"||archerBloomCd>0)return false;
+  var pool=freeArchers(),members=null,cx=0,cy=0;
+  if(spawned&&spawned.length){
+    members=pool.filter(function(u){
+      return spawned.indexOf(u)>=0||Math.hypot(u.x-x,u.y-y)<=104;
+    });
+    if(members.length<3)return false;
+  }else{
+    if(pool.length<3)return false;
+    var best=[];
+    pool.forEach(function(a){
+      var group=pool.filter(function(o){
+        return Math.hypot(o.x-a.x,o.y-a.y)<=76;
+      });
+      if(group.length>best.length)best=group;
+    });
+    if(best.length<3)return false;
+    members=best;
+  }
+  members=members.slice(0,8);
+  members.forEach(function(u){cx+=u.x;cy+=u.y});
+  cx=clamp(cx/members.length,64,W-64);
+  cy=clamp(bankY(cy/members.length,64),150,H-64);
+  startArcherBloom(members,cx,cy);
+  return true;
+}
+function startArcherBloom(members,cx,cy){
+  archerBloomCd=25;
+  members.sort(function(a,b){
+    return Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx);
+  });
+  var n=members.length;
+  var ev=beginEvent({kind:"archerBloom",cx:cx,cy:cy,
+    r:32+n*3.5,flowerR:20+n*6,
+    bloomY:Math.max((20+n*6)*0.78,cy-112),
+    phase:"gather",phaseT:0,petalT:0},members,9);
+  members.forEach(function(u,i){
+    u.bloomSlot=i;
+    u.bloomCol=FLOWER_COLORS[i%FLOWER_COLORS.length];
+    u.pose=null;u.action="stand";
+  });
+  beep(587,0.22,"triangle",0.03);
+  return ev;
+}
+function updateArcherBloom(ev,dt){
+  var n=ev.members.length,step=Math.PI*2/n;
+  ev.phaseT+=dt;
+  if(ev.phase==="gather"){
+    var all=true;
+    ev.members.forEach(function(u){
+      var a=-Math.PI/2+u.bloomSlot*step;
+      u.tx=ev.cx+Math.cos(a)*ev.r;
+      u.ty=ev.cy+Math.sin(a)*ev.r*0.82;
+      u.moving=true;
+      if(!moveToward(u,dt,92))all=false;
+      u.face=ev.cx>=u.x?1:-1;
+    });
+    if(all||ev.phaseT>1.9){
+      ev.phase="aim";ev.phaseT=0;
+      ev.members.forEach(function(u){
+        u.moving=false;u.pose="flowerAim";
+        u.face=ev.cx>=u.x?1:-1;
+      });
+    }
+    return;
+  }
+  ev.members.forEach(function(u){u.face=ev.cx>=u.x?1:-1});
+  if(ev.phase==="aim"){
+    if(ev.phaseT>=0.75){
+      ev.phase="shoot";ev.phaseT=0;
+      noiseBurst(0.18,0.035,3200,900);
+      beep(740,0.5,"sine",0.028,1568);
+    }
+    return;
+  }
+  if(ev.phase==="shoot"){
+    if(ev.phaseT>=0.78){
+      ev.phase="bloom";ev.phaseT=0;ev.petalT=0;
+      ev.members.forEach(function(u){u.pose="celebrate";u.hopT=0.45});
+      for(var i=0;i<14+n*5;i++){
+        var a=rand(0,Math.PI*2),d=rand(6,ev.flowerR);
+        particles.push({x:ev.cx+Math.cos(a)*d,
+          y:ev.bloomY+Math.sin(a)*d*0.8,
+          vx:Math.cos(a)*rand(16,52),vy:Math.sin(a)*rand(10,36)-24,
+          r:rand(2,4.2),life:rand(0.6,1.2),t:0,
+          col:pick(FLOWER_COLORS.concat(["#ffffff"]))});
+      }
+      floater(ev.cx-ev.flowerR-14,ev.bloomY-8,"✦","#f5a623",17);
+      floater(ev.cx+ev.flowerR+14,ev.bloomY+6,"♥","#f0529f",16);
+      floater(ev.cx,ev.bloomY-ev.flowerR-16,"♪","#7a4fd0",16);
+      beep(98,0.6,"sine",0.09,55);
+      [784,988,1175,1568].forEach(function(note,i){
+        setTimeout(function(){beep(note,0.42,"triangle",0.036)},i*120);
+      });
+    }
+    return;
+  }
+  /* bloom: petals drift down while everyone looks up */
+  ev.petalT-=dt;
+  if(ev.petalT<=0){
+    ev.petalT=0.14;
+    particles.push({x:ev.cx+rand(-ev.flowerR,ev.flowerR),
+      y:ev.bloomY+rand(-8,14),vx:rand(-12,12),vy:rand(4,18),
+      r:rand(1.8,3.4),life:rand(0.9,1.6),t:0,
+      col:pick(FLOWER_COLORS.concat(["#ffffff"]))});
+  }
+  if(ev.phaseT>=2.9)endEvent(ev);
+}
+
 function updateEvents(dt){
   if(state==="ending"||state==="end"){
     activeEvents.slice().forEach(endEvent);
@@ -1966,6 +2090,7 @@ function updateEvents(dt){
     else if(ev.kind==="flowerCrown")updateFlowerCrown(ev,dt);
     else if(ev.kind==="peachToss")updatePeachToss(ev,dt);
     else if(ev.kind==="giantMerge")updateGiantMerge(ev,dt);
+    else if(ev.kind==="archerBloom")updateArcherBloom(ev,dt);
     if(!ev.done&&ev.t>=ev.dur)endEvent(ev);
   });
   activeEvents=activeEvents.filter(function(ev){return !ev.done});
@@ -2815,6 +2940,47 @@ function drawEventProps(t){
       ctx.quadraticCurveTo(-14,2,-17,0);ctx.fill();
       ctx.restore();
       drawFlower(px+Math.cos(ang)*5,py+Math.sin(ang)*5,6.2,col,ev.shot*0.9);
+    }else if(ev.kind==="archerBloom"&&ev.phase==="shoot"){
+      var bp=clamp(ev.phaseT/0.78,0,1),bq=1-bp;
+      ev.members.forEach(function(u){
+        var bx=u.x+u.face*17*u.scale,by=u.y-31*u.scale;
+        var mx=(bx+ev.cx)/2,my=Math.min(by,ev.bloomY)-64;
+        var ax=bq*bq*bx+2*bq*bp*mx+bp*bp*ev.cx;
+        var ay=bq*bq*by+2*bq*bp*my+bp*bp*ev.bloomY;
+        var aang=Math.atan2(2*bq*(my-by)+2*bp*(ev.bloomY-my),
+                            2*bq*(mx-bx)+2*bp*(ev.cx-mx));
+        ctx.save();ctx.translate(ax,ay);ctx.rotate(aang);
+        ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.4;ctx.lineCap="round";
+        ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(3,0);ctx.stroke();
+        ctx.fillStyle="#67c46a";
+        ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,-6,-14,-5);
+        ctx.quadraticCurveTo(-14,-2,-17,0);ctx.fill();
+        ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,6,-14,5);
+        ctx.quadraticCurveTo(-14,2,-17,0);ctx.fill();
+        ctx.restore();
+        drawFlower(ax+Math.cos(aang)*5,ay+Math.sin(aang)*5,6.2,
+          u.bloomCol,u.bloomSlot*0.9);
+      });
+    }else if(ev.kind==="archerBloom"&&ev.phase==="bloom"){
+      var gp=clamp(ev.phaseT/0.55,0,1);
+      var gc1=1.70158,gc3=gc1+1,gq=gp-1;
+      var gs=1+gc3*gq*gq*gq+gc1*gq*gq;
+      var fade=clamp((2.9-ev.phaseT)/0.6,0,1);
+      ctx.save();ctx.globalAlpha=fade;
+      var glow=ctx.createRadialGradient(ev.cx,ev.bloomY,4,
+        ev.cx,ev.bloomY,ev.flowerR*1.9);
+      glow.addColorStop(0,"rgba(255,240,200,0.55)");
+      glow.addColorStop(1,"rgba(255,180,220,0)");
+      ctx.fillStyle=glow;circ(ev.cx,ev.bloomY,ev.flowerR*1.9);ctx.fill();
+      drawFlower(ev.cx,ev.bloomY,ev.flowerR*gs,"#f0529f",t*0.35);
+      drawFlower(ev.cx,ev.bloomY,ev.flowerR*0.66*gs,"#ffb7d9",-t*0.5+0.6);
+      drawFlower(ev.cx,ev.bloomY,ev.flowerR*0.36*gs,"#ffffff",t*0.7+1.2);
+      ev.members.forEach(function(u){
+        var sa=t*0.8+u.bloomSlot*Math.PI*2/ev.members.length;
+        drawFlower(ev.cx+Math.cos(sa)*ev.flowerR*1.28,
+          ev.bloomY+Math.sin(sa)*ev.flowerR*1.02,7.5*gs,u.bloomCol,sa);
+      });
+      ctx.restore();
     }
   });
 }
@@ -2840,6 +3006,11 @@ function render(t){
   activeEvents.forEach(function(ev){
     if(ev.kind==="dance"){
       ctx.strokeStyle="rgba(255,217,77,"+(0.5+0.22*Math.sin(t*4))+")";
+      ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*30;
+      ell(ev.cx,ev.cy+4,ev.r+11,(ev.r+11)*0.82);ctx.stroke();
+      ctx.setLineDash([]);
+    }else if(ev.kind==="archerBloom"&&(ev.phase==="gather"||ev.phase==="aim")){
+      ctx.strokeStyle="rgba(240,82,159,"+(0.45+0.2*Math.sin(t*4))+")";
       ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*30;
       ell(ev.cx,ev.cy+4,ev.r+11,(ev.r+11)*0.82);ctx.stroke();
       ctx.setLineDash([]);
@@ -3285,7 +3456,7 @@ function resetGame(){
   timeLeft=GAME_LEN;elapsed=0;endTimer=0;
   elixir=5;aiElixir=5;aiTimer=rand(2.5,4.5);aiPlan=null;aiBag=[];
   selected=-1;deployedCount=0;
-  skillCd=0;watchT=0;skillPhase="idle";skillT=0;rocket=null;mergeScanT=0.6;
+  skillCd=0;watchT=0;skillPhase="idle";skillT=0;rocket=null;mergeScanT=0.6;archerBloomCd=0;
   sparks=[];fwRings=[];fwFlash=0;burstQueue=[];
   updateSkillBtn();
   /* the home-screen deck order is the order cards arrive in */
@@ -3547,7 +3718,8 @@ function frame(ts){
     elixir=Math.min(10,elixir+ELIXIR_RATE*dt);
     aiThink(dt);
     mergeScanT-=dt;
-    if(mergeScanT<=0){mergeScanT=0.45;tryGiantSkeletonMerge()}
+    if(archerBloomCd>0)archerBloomCd-=dt;
+    if(mergeScanT<=0){mergeScanT=0.45;tryGiantSkeletonMerge();tryArcherBloom()}
     refreshElixir();refreshTimer();refreshHand();
     if(timeLeft<=0){
       timeLeft=0;state="ending";endTimer=0;selected=-1;watchT=0;refreshHand();refreshTimer();
