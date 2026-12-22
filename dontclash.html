@@ -158,14 +158,17 @@
   #homeScreen.hidden{display:none}
   /* On tall, large screens (iPad portrait) the home column would stretch
      far beyond its 480px width, leaving a huge empty gap above the deck.
-     Cap the column at the battle screen's own length (864px: top bar +
-     468px-wide arena at 420/600 + hand/elixir rows) and center it
-     vertically; the home background gradient fills the space above and
-     below. Phones keep the full-height layout exactly as before. */
+     Cap the column at the battle screen's actual height on wide screens
+     (about 864px: app padding 10 + top bar 43 + arena 468x600/420=668.6
+     + margin 7 + hand 96.8 + elixir row 39) and center it vertically;
+     the home background gradient fills the space above and below.
+     Phones keep the full-height layout exactly as before. */
   #homeInner{
     width:100%;height:100%;min-height:0;
     display:flex;flex-direction:column;align-items:center;
   }
+  /* 481px and up: iPad (including split-view widths), never a phone
+     in portrait, so the phone layout below stays exactly as it was. */
   @media (min-width:481px){
     #homeScreen{justify-content:center}
     #homeInner{height:min(100%,864px)}
@@ -596,7 +599,6 @@ var lastTs=0,shakeT=0;
 var deployedCount=0;
 var activeEvents=[],floaters=[];  /* hidden combos */
 var mergeScanT=0;                 /* giant-skeleton cluster check timer */
-var archerBloomCd=0;              /* archer flower-bloom re-trigger cooldown */
 /* skill: fireball... that turns out to be fireworks */
 var SKILL_CD=18,skillCd=0,watchT=0;
 var skillPhase="idle",skillT=0,rocket=null,sparks=[],fwRings=[],fwFlash=0,burstQueue=[];
@@ -829,11 +831,13 @@ function moveToward(u,dt,sp){
       across the field into a peach basket that pops up in front of
       the opposing king tower (either order; the basket always goes
       to the king tower opposite the giant's side)
-  11. three or more archers gathered -> they form a ring and shoot
-      flower arrows into the sky together; one big flower blooms
-      overhead like a firework, bigger the more archers there are
-      (checked on placement and periodically, so wanderers who
-      drift together count too)
+  11. three or more archers gathered together -> they form a ring
+      and shoot flower arrows into the sky, where one big flower
+      blooms like a firework (bigger with more archers; checked on
+      placement and periodically, like combo 8)
+  12. mini pekka placed by a knight -> they take turns polishing
+      each other's helmets until both shine (either order; each
+      participant then rests from it for a while)
    Team does not matter; the other side joins in just the same.
    When several partners are near, the closest one wins. */
 function floater(x,y,text,col,size){
@@ -899,10 +903,11 @@ function endEvent(ev){
     }
   });
 }
-function nearestOther(others,type,x,y,maxD){
+function nearestOther(others,type,x,y,maxD,filter){
   var best=null,bd=maxD;
   others.forEach(function(o){
     if(o.type!==type)return;
+    if(filter&&!filter(o))return;
     var d=Math.hypot(o.x-x,o.y-y);
     if(d<bd){bd=d;best=o}
   });
@@ -941,22 +946,42 @@ function checkHiddenCombo(type,x,y,spawned){
     else if(gb3)startPeachToss(spawned[0],gb3.u);
   }else if(type==="minipekka"){
     var wz=nearestOther(others,"wizard",x,y,80);
-    if(wz)startPancake(wz.u,spawned[0]);
+    var kn3=nearestOther(others,"knight",x,y,80,polishReady);
+    var best5=Math.min(wz?wz.d:1e9,kn3?kn3.d:1e9);
+    if(best5>80)return;
+    if(wz&&wz.d===best5)startPancake(wz.u,spawned[0]);
+    else if(kn3)startHelmetPolish(kn3.u,spawned[0],kn3.u);
   }else if(type==="wizard"){
     var pk=nearestOther(others,"minipekka",x,y,80);
     if(pk)startPancake(spawned[0],pk.u);
   }else if(type==="archers"){
     var dr=nearestOther(others,"babydragon",x,y,84);
     var gi2=nearestOther(others,"giant",x,y,88);
-    if(dr&&(!gi2||dr.d<=gi2.d))startDragonRide(nearestSpawnedTo(dr.u),dr.u);
-    else if(gi2)startFlowerCrown(gi2.u,nearestSpawnedTo(gi2.u));
-    else tryArcherBloom(spawned,x,y);
+    var ar3=nearestOther(others,"archers",x,y,92);
+    var best4=Math.min(dr?dr.d:1e9,gi2?gi2.d:1e9,ar3?ar3.d:1e9);
+    if(best4>92)return;
+    if(dr&&dr.d===best4)startDragonRide(nearestSpawnedTo(dr.u),dr.u);
+    else if(gi2&&gi2.d===best4)startFlowerCrown(gi2.u,nearestSpawnedTo(gi2.u));
+    else if(ar3){
+      /* the new pair plus every archer already loitering nearby:
+         three or more of them make a ring (combo 11) */
+      var near=others.filter(function(o){
+          return o.type==="archers"&&Math.hypot(o.x-x,o.y-y)<=118;
+        }).sort(function(a,b){
+          return Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y);
+        }).slice(0,6);
+      startArcherRing(spawned.concat(near));
+    }
   }else if(type==="babydragon"){
     var ar=nearestOther(others,"archers",x,y,84);
     if(ar)startDragonRide(ar.u,spawned[0]);
   }else if(type==="knight"){
     var kn=nearestOther(others,"knight",x,y,80);
-    if(kn)startTeaParty(spawned[0],kn.u);
+    var pk2=nearestOther(others,"minipekka",x,y,80,polishReady);
+    var best6=Math.min(kn?kn.d:1e9,pk2?pk2.d:1e9);
+    if(best6>80)return;
+    if(kn&&kn.d===best6)startTeaParty(spawned[0],kn.u);
+    else if(pk2)startHelmetPolish(spawned[0],pk2.u,pk2.u);
   }else if(type==="goblins"){
     var gb2=nearestOther(others,"goblins",x,y,80);
     var sk3=nearestOther(others,"skeletons",x,y,80);
@@ -1642,6 +1667,160 @@ function updateFlowerCrown(ev,dt){
   if(ev.phaseT>=3.2)endEvent(ev);
 }
 
+/* ---- 11. archers in a ring: a flower firework ----
+   Three or more archers together (they arrive in pairs, so two
+   pairs make four; either side, mixed is fine) form a ring, aim
+   at the sky over the middle, and loose flower arrows all at
+   once. Where the arrows meet, one big flower blooms like a
+   firework — the more archers, the bigger the flower.
+   Symbols and movement only, no words. */
+function ringSlotPos(ev,u){
+  var a=-Math.PI/2+u.ringSlot*Math.PI*2/ev.members.length;
+  return{x:ev.cx+Math.cos(a)*ev.r,y:ev.cy+Math.sin(a)*ev.r*0.82};
+}
+function startArcherRing(members){
+  var n=members.length,cx=0,cy=0;
+  members.forEach(function(u){cx+=u.x;cy+=u.y});
+  cx/=n;cy/=n;
+  var r=30+n*4;                       /* ring radius grows with company */
+  var flowerR=Math.min(68,20+n*6);    /* and so does the flower */
+  var mx=Math.max(r+24,flowerR*0.82);
+  cx=clamp(cx,mx,W-mx);
+  cy=clamp(bankY(cy,60),178,H-66);    /* leave sky above the middle */
+  var bloomY=Math.max(cy-(86+n*5),flowerR*0.78+6);
+  members.sort(function(a,b){
+    return Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx);
+  });
+  var ev=beginEvent({kind:"archerRing",cx:cx,cy:cy,r:r,
+    bloomX:cx,bloomY:bloomY,flowerR:flowerR,
+    phase:"gather",phaseT:0,sparkT:0},members,9);
+  members.forEach(function(u,i){
+    u.ringSlot=i;u.pose=null;u.action="stand";
+    /* a good rest before the next ring, so wanderers who stay
+       gathered do not loop the show forever (placing a fresh
+       pair beside them on purpose still works) */
+    u.ringCdUntil=elapsed+30;
+  });
+  beep(587,0.22,"triangle",0.03);
+  return ev;
+}
+function updateArcherRing(ev,dt){
+  ev.phaseT+=dt;
+  if(ev.phase==="gather"){
+    var all=true;
+    ev.members.forEach(function(u){
+      var p=ringSlotPos(ev,u);
+      u.tx=p.x;u.ty=p.y;u.moving=true;
+      if(!moveToward(u,dt,92))all=false;
+    });
+    if(all||ev.phaseT>2.4){
+      ev.phase="aim";ev.phaseT=0;
+      ev.members.forEach(function(u){
+        u.moving=false;u.pose="skyAim";
+        u.face=ev.cx>=u.x?1:-1;
+      });
+    }
+    return;
+  }
+  /* settle exactly onto the ring and keep facing the middle */
+  ev.members.forEach(function(u){
+    var p=ringSlotPos(ev,u),k=Math.min(1,dt*6);
+    u.x+=(p.x-u.x)*k;u.y+=(p.y-u.y)*k;
+    if(Math.abs(ev.cx-u.x)>6)u.face=ev.cx>u.x?1:-1;
+  });
+  if(ev.phase==="aim"){
+    if(ev.phaseT>=0.75){
+      ev.phase="shoot";ev.phaseT=0;
+      noiseBurst(0.18,0.035,3400,900);        /* bowstrings, together */
+      beep(660,0.5,"sine",0.028,1400);        /* arrows whistle up */
+    }
+    return;
+  }
+  if(ev.phase==="shoot"){
+    if(ev.phaseT>=0.55){
+      ev.phase="bloom";ev.phaseT=0;ev.sparkT=0;
+      ev.members.forEach(function(u){u.pose="celebrate";u.hopT=0.45});
+      /* a soft pop and a chime for every archer in the ring */
+      beep(180,0.4,"sine",0.07,60);
+      var notes=[659,784,880,988,1047,1175,1319,1568];
+      ev.members.forEach(function(u,i){
+        setTimeout(function(){beep(notes[i%notes.length],0.42,"triangle",0.034)},i*95);
+      });
+      for(var i=0;i<20+ev.members.length*5;i++){
+        var a=rand(0,6.28),sp=rand(18,30+ev.flowerR);
+        particles.push({x:ev.bloomX,y:ev.bloomY,
+          vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*0.7-14,
+          r:rand(1.8,3.6),life:rand(0.7,1.5),t:0,
+          col:pick(FLOWER_COLORS.concat(["#ffffff","#a8d8a8"]))});
+      }
+      ev.members.forEach(function(u,i){
+        if(i%2===0)floater(u.x+rand(-8,8),u.y-52,
+          pick(["✦","♥","♪"]),pick(["#f0529f","#f5a623","#7a4fd0"]),rand(13,18));
+      });
+    }
+    return;
+  }
+  /* bloom: the flower hangs in the sky, shedding sparkles */
+  ev.sparkT-=dt;
+  if(ev.sparkT<=0){
+    ev.sparkT=0.16;
+    var sa=rand(0,6.28),sr=ev.flowerR*rand(0.5,1.05);
+    particles.push({x:ev.bloomX+Math.cos(sa)*sr,y:ev.bloomY+Math.sin(sa)*sr*0.8,
+      vx:rand(-9,9),vy:rand(6,24),r:rand(1.6,3),
+      life:rand(0.6,1.2),t:0,col:pick(FLOWER_COLORS.concat(["#ffffff"]))});
+    if(Math.random()<0.4){
+      var m=pick(ev.members);
+      floater(m.x+rand(-10,10),m.y-52,pick(["✦","♥","♪"]),
+        pick(["#f0529f","#f5a623","#7a4fd0"]),rand(12,17));
+    }
+  }
+  if(ev.phaseT>=2.4)endEvent(ev);
+}
+/* wanderers who drift together count too, like the skeletons */
+function tryArcherRing(){
+  if(state!=="play"||watchT>0)return false;
+  var free=units.filter(function(u){
+    return u.type==="archers"&&!u.event&&u.alpha>0.5&&
+      (u.mode==="walk"||u.mode==="idle")&&
+      (u.ringCdUntil||0)<=elapsed;
+  });
+  if(free.length<3)return false;
+  var best=[];
+  free.forEach(function(s){
+    var group=free.filter(function(o){
+      return Math.hypot(o.x-s.x,o.y-s.y)<=62;
+    });
+    if(group.length>best.length)best=group;
+  });
+  if(best.length<3)return false;
+  var cx=0,cy=0;
+  best.forEach(function(u){cx+=u.x;cy+=u.y});
+  cx/=best.length;cy/=best.length;
+  var wide=free.filter(function(o){
+    return Math.hypot(o.x-cx,o.y-cy)<=74;
+  });
+  if(wide.length>best.length)best=wide;
+  if(best.length>8){
+    best=best.sort(function(a,b){
+      return Math.hypot(a.x-cx,a.y-cy)-Math.hypot(b.x-cx,b.y-cy);
+    }).slice(0,8);
+  }
+  startArcherRing(best);
+  return true;
+}
+function drawFlowerArrow(px,py,ang,col,fr){
+  ctx.save();ctx.translate(px,py);ctx.rotate(ang);
+  ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.4;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(3,0);ctx.stroke();
+  ctx.fillStyle="#67c46a"; /* leaf fletching */
+  ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,-6,-14,-5);
+  ctx.quadraticCurveTo(-14,-2,-17,0);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,6,-14,5);
+  ctx.quadraticCurveTo(-14,2,-17,0);ctx.fill();
+  ctx.restore();
+  drawFlower(px+Math.cos(ang)*5,py+Math.sin(ang)*5,fr,col,ang);
+}
+
 /* ---- 10. giant throws a goblin into a peach basket ----
    A peach basket (the original basketball hoop: a basket with a
    bottom, so somebody has to fetch the ball back out) pops up in
@@ -1960,121 +2139,109 @@ function updateGiantMerge(ev,dt){
   }
 }
 
-/* ---- 11. three or more archers bloom a flower in the sky ---- */
-function freeArchers(){
-  return units.filter(function(u){
-    return u.type==="archers"&&!u.event&&u.alpha>0.5&&
-      u.mode!=="gone"&&u.mode!=="home"&&u.mode!=="fadeout";
+/* ---- 12. knight and mini pekka polish each other's helmets ---- */
+function polishReady(u){return elapsed>=(u.polishCdUntil||0)}
+function startHelmetPolish(knight,pekka,first){
+  var left=knight.x<=pekka.x?knight:pekka;
+  var right=left===knight?pekka:knight;
+  var cx=clamp((knight.x+pekka.x)/2,64,W-64);
+  var cy=clamp(bankY((knight.y+pekka.y)/2,54),78,H-70);
+  var ev=beginEvent({kind:"helmetPolish",knight:knight,pekka:pekka,
+    left:left,right:right,cx:cx,cy:cy,
+    order:[first,first===knight?pekka:knight],turn:0,
+    phase:"approach",phaseT:0,sparkT:0.25,heartT:0.9,
+    squeakT:0.3,squeakHi:false},[knight,pekka],11);
+  /* symbols only: no bubbles, and neither of them does this again
+     for a good while afterwards */
+  ev.members.forEach(function(u){
+    u.bubble=null;u.bubbleT=0;
+    u.polishCdUntil=elapsed+30;
   });
+  beep(880,0.22,"triangle",0.028);
 }
-function tryArcherBloom(spawned,x,y){
-  if(state!=="play"||archerBloomCd>0)return false;
-  var pool=freeArchers(),members=null,cx=0,cy=0;
-  if(spawned&&spawned.length){
-    members=pool.filter(function(u){
-      return spawned.indexOf(u)>=0||Math.hypot(u.x-x,u.y-y)<=104;
-    });
-    if(members.length<3)return false;
-  }else{
-    if(pool.length<3)return false;
-    var best=[];
-    pool.forEach(function(a){
-      var group=pool.filter(function(o){
-        return Math.hypot(o.x-a.x,o.y-a.y)<=76;
-      });
-      if(group.length>best.length)best=group;
-    });
-    if(best.length<3)return false;
-    members=best;
-  }
-  members=members.slice(0,8);
-  members.forEach(function(u){cx+=u.x;cy+=u.y});
-  cx=clamp(cx/members.length,64,W-64);
-  cy=clamp(bankY(cy/members.length,64),150,H-64);
-  startArcherBloom(members,cx,cy);
-  return true;
+function polishTurn(ev){
+  var polisher=ev.order[ev.turn];
+  var recipient=ev.order[1-ev.turn];
+  polisher.pose="polish";recipient.pose="polishHappy";
+  polisher.action="stand";recipient.action="stand";
+  polisher.moving=false;recipient.moving=false;
+  ev.sparkT=0.25;ev.heartT=0.9;ev.squeakT=0.3;
+  floater(recipient.x,recipient.y-50,"✦","#ffd94d",14);
 }
-function startArcherBloom(members,cx,cy){
-  archerBloomCd=25;
-  members.sort(function(a,b){
-    return Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx);
-  });
-  var n=members.length;
-  var ev=beginEvent({kind:"archerBloom",cx:cx,cy:cy,
-    r:32+n*3.5,flowerR:20+n*6,
-    bloomY:Math.max((20+n*6)*0.78,cy-112),
-    phase:"gather",phaseT:0,petalT:0},members,9);
-  members.forEach(function(u,i){
-    u.bloomSlot=i;
-    u.bloomCol=FLOWER_COLORS[i%FLOWER_COLORS.length];
-    u.pose=null;u.action="stand";
-  });
-  beep(587,0.22,"triangle",0.03);
-  return ev;
-}
-function updateArcherBloom(ev,dt){
-  var n=ev.members.length,step=Math.PI*2/n;
+function updateHelmetPolish(ev,dt){
+  var l=ev.left,r=ev.right;
   ev.phaseT+=dt;
-  if(ev.phase==="gather"){
-    var all=true;
-    ev.members.forEach(function(u){
-      var a=-Math.PI/2+u.bloomSlot*step;
-      u.tx=ev.cx+Math.cos(a)*ev.r;
-      u.ty=ev.cy+Math.sin(a)*ev.r*0.82;
-      u.moving=true;
-      if(!moveToward(u,dt,92))all=false;
-      u.face=ev.cx>=u.x?1:-1;
-    });
-    if(all||ev.phaseT>1.9){
-      ev.phase="aim";ev.phaseT=0;
-      ev.members.forEach(function(u){
-        u.moving=false;u.pose="flowerAim";
-        u.face=ev.cx>=u.x?1:-1;
-      });
+  if(ev.phase==="approach"){
+    l.tx=ev.cx-19;l.ty=ev.cy;r.tx=ev.cx+19;r.ty=ev.cy;
+    l.moving=!moveToward(l,dt,66);
+    r.moving=!moveToward(r,dt,66);
+    if(!l.moving)l.face=1;
+    if(!r.moving)r.face=-1;
+    if((!l.moving&&!r.moving)||ev.phaseT>1.9){
+      ev.phase="polish";ev.phaseT=0;ev.turn=0;
+      l.face=1;r.face=-1;
+      polishTurn(ev);
     }
     return;
   }
-  ev.members.forEach(function(u){u.face=ev.cx>=u.x?1:-1});
-  if(ev.phase==="aim"){
-    if(ev.phaseT>=0.75){
-      ev.phase="shoot";ev.phaseT=0;
-      noiseBurst(0.18,0.035,3200,900);
-      beep(740,0.5,"sine",0.028,1568);
+  /* settled face to face, close enough to reach a helmet */
+  l.face=1;r.face=-1;
+  var k=Math.min(1,dt*6);
+  l.x+=((ev.cx-19)-l.x)*k;l.y+=(ev.cy-l.y)*k;
+  r.x+=((ev.cx+19)-r.x)*k;r.y+=(ev.cy-r.y)*k;
+
+  if(ev.phase==="polish"){
+    var polisher=ev.order[ev.turn],recipient=ev.order[1-ev.turn];
+    ev.sparkT-=dt;
+    if(ev.sparkT<=0){
+      ev.sparkT=rand(0.3,0.45);
+      var toward=polisher.x<recipient.x?-7:7;
+      floater(recipient.x+toward+rand(-4,4),recipient.y-rand(38,48),
+        "✦",pick(["#ffd94d","#7fd4ff","#fff3b0"]),rand(12,17));
     }
-    return;
-  }
-  if(ev.phase==="shoot"){
-    if(ev.phaseT>=0.78){
-      ev.phase="bloom";ev.phaseT=0;ev.petalT=0;
-      ev.members.forEach(function(u){u.pose="celebrate";u.hopT=0.45});
-      for(var i=0;i<14+n*5;i++){
-        var a=rand(0,Math.PI*2),d=rand(6,ev.flowerR);
-        particles.push({x:ev.cx+Math.cos(a)*d,
-          y:ev.bloomY+Math.sin(a)*d*0.8,
-          vx:Math.cos(a)*rand(16,52),vy:Math.sin(a)*rand(10,36)-24,
-          r:rand(2,4.2),life:rand(0.6,1.2),t:0,
-          col:pick(FLOWER_COLORS.concat(["#ffffff"]))});
+    ev.heartT-=dt;
+    if(ev.heartT<=0){
+      ev.heartT=rand(0.85,1.25);
+      floater(recipient.x+rand(-6,6),recipient.y-52,"♥","#f0529f",rand(13,17));
+    }
+    ev.squeakT-=dt;
+    if(ev.squeakT<=0){
+      ev.squeakT=0.34;ev.squeakHi=!ev.squeakHi;
+      var base=ev.squeakHi?1760:1568;
+      beep(base,0.09,"triangle",0.011,base*1.18);
+    }
+    if(ev.phaseT>=2.7){
+      ev.turn++;
+      ev.phaseT=0;
+      if(ev.turn<2){
+        polishTurn(ev);
+        floater(ev.cx,ev.cy-54,"♥","#f0529f",15);
+        beep(1047,0.2,"triangle",0.026);
+      }else{
+        ev.phase="admire";
+        ev.members.forEach(function(u){
+          u.pose="shineHappy";u.hopT=0.45;
+          for(var i=0;i<4;i++)
+            floater(u.x+rand(-14,14),u.y-rand(38,54),"✦",
+              pick(["#ffd94d","#7fd4ff","#fff3b0"]),rand(13,18));
+          floater(u.x,u.y-58,"♥","#f0529f",16);
+        });
+        beep(1047,0.22,"triangle",0.03);
+        setTimeout(function(){beep(1319,0.24,"triangle",0.03)},140);
+        setTimeout(function(){beep(1568,0.34,"triangle",0.03)},280);
       }
-      floater(ev.cx-ev.flowerR-14,ev.bloomY-8,"✦","#f5a623",17);
-      floater(ev.cx+ev.flowerR+14,ev.bloomY+6,"♥","#f0529f",16);
-      floater(ev.cx,ev.bloomY-ev.flowerR-16,"♪","#7a4fd0",16);
-      beep(98,0.6,"sine",0.09,55);
-      [784,988,1175,1568].forEach(function(note,i){
-        setTimeout(function(){beep(note,0.42,"triangle",0.036)},i*120);
-      });
     }
     return;
   }
-  /* bloom: petals drift down while everyone looks up */
-  ev.petalT-=dt;
-  if(ev.petalT<=0){
-    ev.petalT=0.14;
-    particles.push({x:ev.cx+rand(-ev.flowerR,ev.flowerR),
-      y:ev.bloomY+rand(-8,14),vx:rand(-12,12),vy:rand(4,18),
-      r:rand(1.8,3.4),life:rand(0.9,1.6),t:0,
-      col:pick(FLOWER_COLORS.concat(["#ffffff"]))});
+  /* admire: both helmets shining, a few last sparkles */
+  ev.sparkT-=dt;
+  if(ev.sparkT<=0){
+    ev.sparkT=0.32;
+    var who=pick(ev.members);
+    floater(who.x+rand(-12,12),who.y-rand(40,52),"✦",
+      pick(["#ffd94d","#7fd4ff"]),rand(12,16));
   }
-  if(ev.phaseT>=2.9)endEvent(ev);
+  if(ev.phaseT>=1.7)endEvent(ev);
 }
 
 function updateEvents(dt){
@@ -2094,9 +2261,10 @@ function updateEvents(dt){
     else if(ev.kind==="coinPlay")updateCoinPlay(ev,dt);
     else if(ev.kind==="fetch")updateFetch(ev,dt);
     else if(ev.kind==="flowerCrown")updateFlowerCrown(ev,dt);
+    else if(ev.kind==="archerRing")updateArcherRing(ev,dt);
     else if(ev.kind==="peachToss")updatePeachToss(ev,dt);
     else if(ev.kind==="giantMerge")updateGiantMerge(ev,dt);
-    else if(ev.kind==="archerBloom")updateArcherBloom(ev,dt);
+    else if(ev.kind==="helmetPolish")updateHelmetPolish(ev,dt);
     if(!ev.done&&ev.t>=ev.dur)endEvent(ev);
   });
   activeEvents=activeEvents.filter(function(ev){return !ev.done});
@@ -2272,8 +2440,12 @@ function drawUnit(u,t){
   else if(u.pose==="fetch"||u.pose==="carry")bobY+=Math.abs(Math.sin(u.walkPhase))*2.6;
   else if(u.pose==="teaParty")bobY+=Math.sin(t*2+u.seed)*0.9;
   else if(u.pose==="celebrate")bobY+=Math.abs(Math.sin(t*5.4+u.seed))*3;
+  else if(u.pose==="skyAim")bobY+=Math.abs(Math.sin(t*7+u.seed))*1.1;
   else if(u.pose==="flowerHappy"||u.pose==="peachHappy")bobY+=Math.sin(t*2.2+u.seed)*1.1;
   else if(u.pose==="peachSit")bobY+=Math.abs(Math.sin(t*3.4+u.seed))*1.8;
+  else if(u.pose==="polish")bobY+=Math.abs(Math.sin(t*5.5+u.seed))*1.2;
+  else if(u.pose==="polishHappy")bobY+=Math.sin(t*2.4+u.seed)*1.0;
+  else if(u.pose==="shineHappy")bobY+=Math.abs(Math.sin(t*5.4+u.seed))*3;
   if(u.hopT>0)bobY+=Math.sin((1-u.hopT/0.45)*Math.PI)*6.5;
   if(watching&&skillPhase==="burst"&&u.seed%3<2)
     bobY+=Math.abs(Math.sin(t*5.5+u.seed*3))*3.4;   /* little hops of joy */
@@ -2477,11 +2649,23 @@ function drawPeachBasketFront(ev,t){
   drawPeach(0,25,11.5,0);
   ctx.restore();
 }
+function polishCloth(x,y,teamCol,t,seed){
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*11+seed)*0.35);
+  ctx.fillStyle="#fff8e6";ell(0,0,7.6,5.6);ctx.fill();
+  ctx.strokeStyle="#d8c9a8";ctx.lineWidth=1.2;ctx.stroke();
+  ctx.strokeStyle=teamCol;ctx.lineWidth=1.8;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-5.4,2.4);ctx.quadraticCurveTo(0,4.2,5.4,2.4);ctx.stroke();
+  ctx.strokeStyle="rgba(190,170,130,0.75)";ctx.lineWidth=1.1;
+  ctx.beginPath();ctx.moveTo(-3.4,-3.4);ctx.quadraticCurveTo(-1,0,-3.4,3.2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(2.6,-3.8);ctx.quadraticCurveTo(4.4,0,2.6,3.4);ctx.stroke();
+  ctx.restore();
+}
 function drawBody(u,t,walking,sitting,sleeping,teamCol){
   var legSwing=walking?Math.sin(u.walkPhase)*6:0;
   var watching=watchT>0&&state==="play"&&(u.mode==="walk"||u.mode==="idle");
   var closed=!watching&&(sleeping||(u.mode==="idle"&&u.action==="gaze")||
-    u.pose==="flowerHappy"||u.pose==="peachHappy"||u.pose==="peachSit");
+    u.pose==="flowerHappy"||u.pose==="peachHappy"||u.pose==="peachSit"||
+    u.pose==="polishHappy"||u.pose==="shineHappy");
     /* eyes shut, basking in the crown / in the peaches */
   var tea=(u.mode==="idle"&&u.action==="tea")||u.pose==="teaParty";
   var type=u.type;
@@ -2515,7 +2699,15 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.quadraticCurveTo(-13.5,-4,-19,-10);ctx.closePath();ctx.fill();
     ctx.strokeStyle="#e8eef2";ctx.lineWidth=2;ctx.stroke();
     circ(-13.5,-15,2.6);ctx.fillStyle="#fff";ctx.fill();
-    if(tea){arm(8,-22,13,-16,"#a9b8c4");teaCup(15,-17,t)}
+    if(u.pose==="polish"){
+      var kcx=25+Math.cos(t*11+u.seed)*2.4,kcy=-35+Math.sin(t*11+u.seed)*2.4;
+      arm(8,-22,kcx-2,kcy+2,"#a9b8c4");
+      polishCloth(kcx,kcy,teamCol,t,u.seed);
+      ctx.fillStyle="#a9b8c4";circ(kcx-3,kcy+2,2.8);ctx.fill()}
+    else if(u.pose==="shineHappy"){var kw=Math.sin(t*7+u.seed)*2.6;
+      arm(8,-22,15,-34+kw,"#a9b8c4");
+      ctx.fillStyle="#a9b8c4";circ(15,-35+kw,2.8);ctx.fill()}
+    else if(tea){arm(8,-22,13,-16,"#a9b8c4");teaCup(15,-17,t)}
     else{arm(8,-22,13,-12,"#a9b8c4");
       limb(13,-12,17,1,"#dfe7ec",3.4);limb(10.5,-14,15.5,-10,"#c9930a",3)}
     /* helmet */
@@ -2539,6 +2731,18 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     if(u.pose==="ride"||u.pose==="celebrate"){var rw=Math.sin(t*6+u.seed)*3;
       arm(-7,-21,-14,-29+rw,"#f6c98f",4.4);arm(7,-21,14,-33-rw,"#f6c98f",4.4);
       ctx.fillStyle="#f6c98f";circ(-14,-30+rw,2.6);ctx.fill();circ(14,-34-rw,2.6);ctx.fill()}
+    else if(u.pose==="skyAim"){
+      /* bow raised overhead, aimed at the sky over the ring's
+         middle; the flower arrow is drawn with the event props */
+      arm(7,-21,12,-42,"#f6c98f",4.4);
+      arm(-7,-21,5,-37,"#f6c98f",4.4);
+      ctx.fillStyle="#f6c98f";circ(12,-43,2.6);ctx.fill();circ(5,-38,2.6);ctx.fill();
+      ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.8;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(12,-45,12.5,-2.35,0.75);ctx.stroke();
+      ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.moveTo(3.2,-53.8);ctx.lineTo(5.5,-38.5);
+      ctx.lineTo(21.1,-36.5);ctx.stroke();
+    }
     else if(u.pose==="flowerAim"){
       /* bow raised toward the giant's head, string drawn back;
          the flower arrow itself is drawn with the event props */
@@ -2681,7 +2885,13 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.fillStyle=g2;rr(-9.5,-25,19,18,6);ctx.fill();
     ctx.fillStyle=teamCol;circ(0,-16,3.4);ctx.fill();
     ctx.fillStyle="#fff";circ(0,-16,1.5);ctx.fill();
-    if(tea){arm(-8,-21,-13,-15,"#8aa3cc",5);arm(8,-21,13,-16,"#8aa3cc",5);teaCup(15,-17,t)}
+    if(u.pose==="polish"){
+      var pcx2=25+Math.cos(t*11+u.seed)*2.4,pcy2=-35+Math.sin(t*11+u.seed)*2.4;
+      arm(-8,-21,-13,-13,"#8aa3cc",5);
+      arm(8,-21,pcx2-2,pcy2+2,"#8aa3cc",5);
+      polishCloth(pcx2,pcy2,teamCol,t,u.seed);
+      ctx.fillStyle="#8aa3cc";circ(pcx2-3,pcy2+2,2.8);ctx.fill()}
+    else if(tea){arm(-8,-21,-13,-15,"#8aa3cc",5);arm(8,-21,13,-16,"#8aa3cc",5);teaCup(15,-17,t)}
     else if(u.pose==="eat"){
       arm(-8,-21,5,-15,"#8aa3cc",5);arm(8,-21,15,-15,"#8aa3cc",5);
       ctx.fillStyle="#ffffff";ell(14,-14.5,9.5,3.2);ctx.fill();
@@ -2691,7 +2901,7 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
       ctx.strokeStyle="#d99a3a";ctx.stroke();
       ctx.fillStyle="#c97b2e";ell(14,-17.6,4.6*pr,1.5*pr+0.3);ctx.fill();
       ctx.fillStyle="#fff3b0";rr(12.4,-19.6,3.4,2.2,0.8);ctx.fill()}
-    else if(u.pose==="wait"){
+    else if(u.pose==="wait"||u.pose==="shineHappy"){
       arm(-8,-21,-13,-30,"#8aa3cc",5);arm(8,-21,13,-30,"#8aa3cc",5)}
     else{arm(-8,-21,-13,-13,"#8aa3cc",5);arm(8,-21,13,-12,"#8aa3cc",5);
       /* big sword resting point-down */
@@ -2708,10 +2918,11 @@ function drawBody(u,t,walking,sitting,sleeping,teamCol){
     ctx.beginPath();ctx.moveTo(9,-36);ctx.quadraticCurveTo(16,-40,15,-30);
     ctx.quadraticCurveTo(12,-33,9,-31);ctx.closePath();ctx.fill();
     ctx.fillStyle="#22304a";rr(-7,-30,14,5,2.4);ctx.fill();
+    /* one big glowing eye in the middle of the visor */
     if(closed){ctx.strokeStyle="#7fd4ff";ctx.lineWidth=2;ctx.lineCap="round";
-      ctx.beginPath();ctx.moveTo(-5,-27.4);ctx.lineTo(-1.6,-27.4);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(2,-27.4);ctx.lineTo(5.4,-27.4);ctx.stroke()}
-    else{ctx.fillStyle="#7fd4ff";circ(-3,-27.5,1.7);ctx.fill();circ(3.6,-27.5,1.7);ctx.fill()}
+      ctx.beginPath();ctx.moveTo(-3.4,-27.4);ctx.lineTo(3.4,-27.4);ctx.stroke()}
+    else{ctx.fillStyle="#7fd4ff";ell(0,-27.5,3.1,2.1);ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,0.85)";circ(-1.1,-28.2,0.9);ctx.fill()}
   }
   else if(type==="babydragon"){
     var flap=Math.sin(t*(u.pose==="carry"?14:11)+u.seed)*
@@ -2946,47 +3157,89 @@ function drawEventProps(t){
       ctx.quadraticCurveTo(-14,2,-17,0);ctx.fill();
       ctx.restore();
       drawFlower(px+Math.cos(ang)*5,py+Math.sin(ang)*5,6.2,col,ev.shot*0.9);
-    }else if(ev.kind==="archerBloom"&&ev.phase==="shoot"){
-      var bp=clamp(ev.phaseT/0.78,0,1),bq=1-bp;
-      ev.members.forEach(function(u){
-        var bx=u.x+u.face*17*u.scale,by=u.y-31*u.scale;
-        var mx=(bx+ev.cx)/2,my=Math.min(by,ev.bloomY)-64;
-        var ax=bq*bq*bx+2*bq*bp*mx+bp*bp*ev.cx;
-        var ay=bq*bq*by+2*bq*bp*my+bp*bp*ev.bloomY;
-        var aang=Math.atan2(2*bq*(my-by)+2*bp*(ev.bloomY-my),
-                            2*bq*(mx-bx)+2*bp*(ev.cx-mx));
-        ctx.save();ctx.translate(ax,ay);ctx.rotate(aang);
-        ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.4;ctx.lineCap="round";
-        ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(3,0);ctx.stroke();
-        ctx.fillStyle="#67c46a";
-        ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,-6,-14,-5);
-        ctx.quadraticCurveTo(-14,-2,-17,0);ctx.fill();
-        ctx.beginPath();ctx.moveTo(-17,0);ctx.quadraticCurveTo(-21,6,-14,5);
-        ctx.quadraticCurveTo(-14,2,-17,0);ctx.fill();
+    }else if(ev.kind==="archerRing"&&ev.phase!=="gather"){
+      if(ev.phase==="aim"||ev.phase==="shoot"){
+        /* every flower arrow converges on the middle of the sky */
+        ev.members.forEach(function(u,i){
+          var bowX=u.x+u.face*12*u.scale,bowY=u.y-45*u.scale;
+          var col=FLOWER_COLORS[i%FLOWER_COLORS.length];
+          var px,py,ang;
+          if(ev.phase==="aim"){
+            ang=Math.atan2(ev.bloomY-bowY,ev.bloomX-bowX);
+            var pull=clamp(ev.phaseT/0.75,0,1);
+            px=bowX+Math.cos(ang)*(20-pull*6)+rand(-0.5,0.5);
+            py=bowY+Math.sin(ang)*(20-pull*6)+rand(-0.5,0.5);
+          }else{
+            var p=clamp(ev.phaseT/0.55,0,1),q=1-p;
+            var mx=(bowX+ev.bloomX)/2+(bowX-ev.cx)*0.16;
+            var my=(bowY+ev.bloomY)/2-12;
+            px=q*q*bowX+2*q*p*mx+p*p*ev.bloomX;
+            py=q*q*bowY+2*q*p*my+p*p*ev.bloomY;
+            ang=Math.atan2(2*q*(my-bowY)+2*p*(ev.bloomY-my),
+                           2*q*(mx-bowX)+2*p*(ev.bloomX-mx));
+          }
+          drawFlowerArrow(px,py,ang,col,5);
+        });
+      }else if(ev.phase==="bloom"){
+        /* one big flower where the arrows met: it pops open,
+           turns slowly, then shrinks away like a firework */
+        var bp=ev.phaseT,bs,ba=1;
+        if(bp<0.45){
+          var q2=bp/0.45-1,c1=1.70158,c3=c1+1;
+          bs=Math.max(0.01,1+c3*q2*q2*q2+c1*q2*q2); /* easeOutBack */
+        }else if(bp>1.9){
+          bs=1-(bp-1.9)/0.5*0.85;ba=1-(bp-1.9)/0.5;
+        }else bs=1+Math.sin(t*3.2)*0.025;
+        var R=ev.flowerR;
+        ctx.save();
+        ctx.globalAlpha=clamp(ba,0,1);
+        ctx.translate(ev.bloomX,ev.bloomY);
+        /* warm glow behind the bloom */
+        var bg=ctx.createRadialGradient(0,0,4,0,0,R*1.7);
+        bg.addColorStop(0,"rgba(255,240,190,0.55)");
+        bg.addColorStop(0.55,"rgba(255,205,140,0.22)");
+        bg.addColorStop(1,"rgba(255,190,140,0)");
+        ctx.fillStyle=bg;circ(0,0,R*1.7);ctx.fill();
+        ctx.rotate(t*0.22);
+        ctx.scale(bs,bs);
+        var petals=8+Math.min(4,ev.members.length);
+        for(var i=0;i<petals;i++){
+          ctx.save();ctx.rotate(i/petals*Math.PI*2);
+          ctx.fillStyle=FLOWER_COLORS[i%FLOWER_COLORS.length];
+          ell(R*0.56,0,R*0.56,R*0.29);ctx.fill();
+          ctx.fillStyle="rgba(255,255,255,0.35)";
+          ell(R*0.62,-R*0.09,R*0.34,R*0.13);ctx.fill();
+          ctx.restore();
+        }
+        for(var j=0;j<petals;j++){
+          ctx.save();ctx.rotate((j+0.5)/petals*Math.PI*2);
+          ctx.fillStyle=j%2?"#fff0f6":"#ffe3ef";
+          ell(R*0.34,0,R*0.34,R*0.19);ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle="#ffd94d";circ(0,0,R*0.30);ctx.fill();
+        ctx.fillStyle="#f5a623";circ(0,0,R*0.18);ctx.fill();
+        ctx.fillStyle="#fff3b0";
+        for(var k=0;k<6;k++){
+          var ka=k/6*Math.PI*2+t*0.6;
+          circ(Math.cos(ka)*R*0.22,Math.sin(ka)*R*0.22,R*0.045);ctx.fill();
+        }
         ctx.restore();
-        drawFlower(ax+Math.cos(aang)*5,ay+Math.sin(aang)*5,6.2,
-          u.bloomCol,u.bloomSlot*0.9);
-      });
-    }else if(ev.kind==="archerBloom"&&ev.phase==="bloom"){
-      var gp=clamp(ev.phaseT/0.55,0,1);
-      var gc1=1.70158,gc3=gc1+1,gq=gp-1;
-      var gs=1+gc3*gq*gq*gq+gc1*gq*gq;
-      var fade=clamp((2.9-ev.phaseT)/0.6,0,1);
-      ctx.save();ctx.globalAlpha=fade;
-      var glow=ctx.createRadialGradient(ev.cx,ev.bloomY,4,
-        ev.cx,ev.bloomY,ev.flowerR*1.9);
-      glow.addColorStop(0,"rgba(255,240,200,0.55)");
-      glow.addColorStop(1,"rgba(255,180,220,0)");
-      ctx.fillStyle=glow;circ(ev.cx,ev.bloomY,ev.flowerR*1.9);ctx.fill();
-      drawFlower(ev.cx,ev.bloomY,ev.flowerR*gs,"#f0529f",t*0.35);
-      drawFlower(ev.cx,ev.bloomY,ev.flowerR*0.66*gs,"#ffb7d9",-t*0.5+0.6);
-      drawFlower(ev.cx,ev.bloomY,ev.flowerR*0.36*gs,"#ffffff",t*0.7+1.2);
-      ev.members.forEach(function(u){
-        var sa=t*0.8+u.bloomSlot*Math.PI*2/ev.members.length;
-        drawFlower(ev.cx+Math.cos(sa)*ev.flowerR*1.28,
-          ev.bloomY+Math.sin(sa)*ev.flowerR*1.02,7.5*gs,u.bloomCol,sa);
-      });
-      ctx.restore();
+        /* sparkle crosses twinkling around the petals */
+        ctx.save();ctx.globalAlpha=clamp(ba,0,1);
+        ctx.strokeStyle="rgba(255,243,176,0.9)";ctx.lineWidth=2;ctx.lineCap="round";
+        for(var s2=0;s2<6;s2++){
+          var sa2=s2/6*Math.PI*2-t*0.5;
+          var sx=ev.bloomX+Math.cos(sa2)*R*1.22*bs;
+          var sy=ev.bloomY+Math.sin(sa2)*R*1.22*bs;
+          var sr2=5+2.5*Math.sin(t*9+s2*1.7);
+          ctx.beginPath();
+          ctx.moveTo(sx-sr2,sy);ctx.lineTo(sx+sr2,sy);
+          ctx.moveTo(sx,sy-sr2);ctx.lineTo(sx,sy+sr2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
   });
 }
@@ -3012,11 +3265,6 @@ function render(t){
   activeEvents.forEach(function(ev){
     if(ev.kind==="dance"){
       ctx.strokeStyle="rgba(255,217,77,"+(0.5+0.22*Math.sin(t*4))+")";
-      ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*30;
-      ell(ev.cx,ev.cy+4,ev.r+11,(ev.r+11)*0.82);ctx.stroke();
-      ctx.setLineDash([]);
-    }else if(ev.kind==="archerBloom"&&(ev.phase==="gather"||ev.phase==="aim")){
-      ctx.strokeStyle="rgba(240,82,159,"+(0.45+0.2*Math.sin(t*4))+")";
       ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*30;
       ell(ev.cx,ev.cy+4,ev.r+11,(ev.r+11)*0.82);ctx.stroke();
       ctx.setLineDash([]);
@@ -3058,6 +3306,11 @@ function render(t){
       ctx.fillStyle="#d99a3a";circ(12.5,-8.5,3);ctx.fill();circ(17.5,-8,3);ctx.fill();
       ctx.fillStyle="#8a5a30";circ(12,-9,0.8);ctx.fill();circ(18,-8.6,0.8);ctx.fill();
       ctx.restore();
+    }else if(ev.kind==="archerRing"){
+      ctx.strokeStyle="rgba(240,82,159,"+(0.5+0.22*Math.sin(t*4))+")";
+      ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=t*30;
+      ell(ev.cx,ev.cy+4,ev.r+11,(ev.r+11)*0.82);ctx.stroke();
+      ctx.setLineDash([]);
     }else if(ev.kind==="coinPlay"){
       ctx.strokeStyle="rgba(245,166,35,"+(0.45+0.2*Math.sin(t*4))+")";
       ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=t*30;
@@ -3069,6 +3322,11 @@ function render(t){
         ctx.strokeStyle="#c9930a";ctx.lineWidth=1.4;ctx.stroke();
         ctx.fillStyle="#f5a623";ell(ev.cx+o[0],ev.cy+o[1]-0.6,3.4,1.5);ctx.fill();
       });
+    }else if(ev.kind==="helmetPolish"){
+      ctx.strokeStyle="rgba(127,212,255,"+(0.45+0.2*Math.sin(t*4))+")";
+      ctx.lineWidth=2.6;ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*30;
+      ell(ev.cx,ev.cy+4,54,20);ctx.stroke();
+      ctx.setLineDash([]);
     }else if(ev.kind==="peachToss"){
       drawPeachBasketBack(ev,t);
     }else if(ev.kind==="giantMerge"){
@@ -3462,7 +3720,7 @@ function resetGame(){
   timeLeft=GAME_LEN;elapsed=0;endTimer=0;
   elixir=5;aiElixir=5;aiTimer=rand(2.5,4.5);aiPlan=null;aiBag=[];
   selected=-1;deployedCount=0;
-  skillCd=0;watchT=0;skillPhase="idle";skillT=0;rocket=null;mergeScanT=0.6;archerBloomCd=0;
+  skillCd=0;watchT=0;skillPhase="idle";skillT=0;rocket=null;mergeScanT=0.6;
   sparks=[];fwRings=[];fwFlash=0;burstQueue=[];
   updateSkillBtn();
   /* the home-screen deck order is the order cards arrive in */
@@ -3724,8 +3982,7 @@ function frame(ts){
     elixir=Math.min(10,elixir+ELIXIR_RATE*dt);
     aiThink(dt);
     mergeScanT-=dt;
-    if(archerBloomCd>0)archerBloomCd-=dt;
-    if(mergeScanT<=0){mergeScanT=0.45;tryGiantSkeletonMerge();tryArcherBloom()}
+    if(mergeScanT<=0){mergeScanT=0.45;tryGiantSkeletonMerge();tryArcherRing()}
     refreshElixir();refreshTimer();refreshHand();
     if(timeLeft<=0){
       timeLeft=0;state="ending";endTimer=0;selected=-1;watchT=0;refreshHand();refreshTimer();
