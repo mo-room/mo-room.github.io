@@ -30,6 +30,8 @@
   h1.title .red{color:#ff8a80;}
   .subtitle{font-size:clamp(14px,3.4vw,18px);opacity:.92;margin:0;}
   .bigbtn{background:var(--accent);border-color:#ffb3ab;font-size:20px;padding:14px 34px;box-shadow:0 4px 0 rgba(0,0,0,.35);}
+  .btnrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center;}
+  .ultrabtn{background:linear-gradient(135deg,#3b2a6d,#7a1f4d);border-color:var(--gold);color:#ffe9a8;font-size:17px;padding:14px 22px;box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 18px rgba(246,196,83,.35);}
   .note{font-size:12px;opacity:.65;margin:0;}
   #endTitle{font-size:clamp(26px,6vw,42px);margin:0;text-shadow:0 3px 0 rgba(0,0,0,.35);}
   #endText{font-size:clamp(14px,3.6vw,18px);margin:0;line-height:1.7;max-width:30em;}
@@ -47,7 +49,10 @@
     <div class="overlay" id="titleScreen">
       <h1 class="title" id="titleHeading">ぽよんの<span class="red">クリスマス</span></h1>
       <p class="subtitle">ことしも 配達の ほうでございます( ʘ ө ʘ )</p>
-      <button class="bigbtn" id="startBtn">とびたつ</button>
+      <div class="btnrow">
+        <button class="bigbtn" id="startBtn">とびたつ</button>
+        <button class="ultrabtn" id="ultraBtn">ウルトラハードクリスマス</button>
+      </div>
       <p class="note">ゆきの よるの おはなし</p>
     </div>
 
@@ -111,12 +116,197 @@ function sndSuccess(){ [523,659,784,1046].forEach((f,i)=>tone(f,0.22,'triangle',
 function sndThud(){ tone(120,0.15,'sine',0.10); }
 function sndPop(){ tone(880,0.12,'triangle',0.10); tone(1174,0.16,'triangle',0.09,0.07); }
 function sndJingle(){ [784,659,784,659,784,1046].forEach((f,i)=>tone(f,0.18,'triangle',0.07,i*0.13)); }
+/* スレイベル「シャン🎶」：高音ノイズの小さな振り＋金属の倍音 */
+let bellBuf = null;
+function sndSleighBell(){
+  if(!soundOn) return;
+  const a = ac(); if(!a) return;
+  const t0 = a.currentTime;
+  if(!bellBuf){
+    bellBuf = a.createBuffer(1, a.sampleRate * 0.3, a.sampleRate);
+    const d = bellBuf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random() * 2 - 1;
+  }
+  // 小さい鈴が何個もいっしょに鳴る感じ：振りのたびに、大きさの違う鈴の
+  // 非整数倍の倍音を少しずつずらして重ね、高くキラキラした金属の余韻を残す
+  const detune = 0.99 + Math.random() * 0.02; // タップごとに少しだけ音程がゆれる
+  const bells = [5230, 6410, 7820, 9340, 11260];
+  [[0, 1], [0.035, 0.62], [0.075, 0.38]].forEach(function(shake){
+    const off = shake[0], amp = shake[1];
+    // 鈴の胴の響き：ノイズを狭い帯域で共鳴させる（シャッという擦れ＋金属感）
+    [6800, 10200].forEach(function(f, i){
+      const src = a.createBufferSource(); src.buffer = bellBuf;
+      const bp = a.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = f * detune; bp.Q.value = 7;
+      const g = a.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + off);
+      g.gain.exponentialRampToValueAtTime((i ? 0.07 : 0.11) * amp, t0 + off + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.2);
+      src.connect(bp); bp.connect(g); g.connect(a.destination);
+      src.start(t0 + off); src.stop(t0 + off + 0.24);
+    });
+    // 鈴ごとの倍音（基音＋1.51倍の非整数倍）でチリチリと光る余韻
+    bells.forEach(function(f, i){
+      [[f, 0.030], [f * 1.51, 0.015]].forEach(function(part){
+        const o = a.createOscillator(), g = a.createGain();
+        const t = t0 + off + i * 0.006 + Math.random() * 0.004;
+        const decay = 0.58 - i * 0.055;
+        o.type = 'sine'; o.frequency.value = part[0] * detune;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(part[1] * amp, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+        o.connect(g); g.connect(a.destination);
+        o.start(t); o.stop(t + decay + 0.05);
+      });
+    });
+  });
+  // いちばん高いキラッという一粒
+  const ping = a.createOscillator(), pg = a.createGain();
+  ping.type = 'sine'; ping.frequency.value = 13900 * detune;
+  pg.gain.setValueAtTime(0.0001, t0);
+  pg.gain.exponentialRampToValueAtTime(0.013, t0 + 0.002);
+  pg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+  ping.connect(pg); pg.connect(a.destination);
+  ping.start(t0); ping.stop(t0 + 0.37);
+}
 
 document.getElementById('soundBtn').addEventListener('click', function(e){
   e.stopPropagation();
   soundOn = !soundOn;
   this.textContent = soundOn ? '🔊 音あり' : '🔇 音なし';
   if(soundOn) ac();
+  if(songGain && audioCtx) songGain.gain.setTargetAtTime(soundOn ? 0.9 : 0, audioCtx.currentTime, 0.03);
+});
+
+/* ---------- ジングル・ベル（WebAudio生成） ---------- */
+let song = null, songGain = null, noiseBuf = null;
+function midiHz(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+function startSong(){
+  stopSong();
+  const a = ac();
+  const beatDur = 60 / ULTRA_BPM;
+  song = { beatDur: beatDur, startCtx: a ? a.currentTime + 0.15 : 0,
+           startPerf: performance.now() + 150, noteIdx: 0, beatIdx: -ULTRA_INTRO_BEATS,
+           cymbalIdx: 0 };
+  if(a){
+    songGain = a.createGain();
+    songGain.gain.value = soundOn ? 0.9 : 0;
+    songGain.connect(a.destination);
+  }
+}
+function stopSong(){
+  if(songGain && audioCtx){
+    const g = songGain; songGain = null;
+    try{
+      g.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
+      setTimeout(()=>{ try{ g.disconnect(); }catch(e){} }, 350);
+    }catch(e){}
+  } else songGain = null;
+  song = null;
+}
+function songTime(){
+  if(!song) return 0;
+  if(audioCtx) return audioCtx.currentTime - song.startCtx;
+  return (performance.now() - song.startPerf) / 1000;
+}
+function songTone(midi, t, dur, type, vol){
+  const a = audioCtx; if(!a || !songGain) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = midiHz(midi);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(songGain);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function songShaker(t, vol){
+  const a = audioCtx; if(!a || !songGain) return;
+  if(!noiseBuf){
+    noiseBuf = a.createBuffer(1, a.sampleRate * 0.1, a.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = a.createBufferSource(); src.buffer = noiseBuf;
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6500; bp.Q.value = 0.8;
+  const g = a.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+  src.connect(bp); bp.connect(g); g.connect(songGain);
+  src.start(t); src.stop(t + 0.05);
+}
+/* シンバル「ジャーン」：デカ目のクラッシュ（ノイズ＋金属の倍音、長めの余韻） */
+let cymbalBuf = null;
+function songCymbal(t){
+  const a = audioCtx; if(!a || !songGain) return;
+  if(!cymbalBuf){
+    cymbalBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
+    const d = cymbalBuf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random() * 2 - 1;
+  }
+  // 本体のシャーッ（高域ノイズ、大きめ）
+  [[3200, 'highpass', 0.62, 1.9], [9000, 'bandpass', 0.38, 1.25]].forEach(function(spec){
+    const src = a.createBufferSource(); src.buffer = cymbalBuf;
+    const f = a.createBiquadFilter(); f.type = spec[1]; f.frequency.value = spec[0];
+    if(spec[1] === 'bandpass') f.Q.value = 0.6;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(spec[2], t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + spec[3]);
+    src.connect(f); f.connect(g); g.connect(songGain);
+    src.start(t); src.stop(t + spec[3] + 0.05);
+  });
+  // 金属の倍音（非整数倍）でジャーン感を足す
+  [4120, 5870, 7460, 9840, 12730].forEach(function(freq, i){
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime([0.075, 0.06, 0.048, 0.034, 0.022][i], t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0 - i * 0.11);
+    o.connect(g); g.connect(songGain);
+    o.start(t); o.stop(t + 1.05);
+  });
+}
+function scheduleSong(){
+  if(!song || !audioCtx || !songGain) return;
+  const ahead = audioCtx.currentTime + 0.35;
+  const bd = song.beatDur;
+  // シンバルは2か所：サビ真ん中、1回目の「クリスマス」の直後の伸びる一音（拍30のソ）と、
+  // ワンコーラス終わりのあとの50音目（拍64）
+  while(song.cymbalIdx < CYMBAL_BEATS.length){
+    const ct = song.startCtx + (ULTRA_INTRO_BEATS + CYMBAL_BEATS[song.cymbalIdx]) * bd;
+    if(ct > ahead) break;
+    songCymbal(ct);
+    song.cymbalIdx++;
+  }
+  while(song.noteIdx < MELODY.length){
+    const n = MELODY[song.noteIdx];
+    const t = song.startCtx + (ULTRA_INTRO_BEATS + n[0]) * bd;
+    if(t > ahead) break;
+    // メロディ：ベルっぽく基音＋倍音
+    songTone(n[1], t, Math.max(0.18, n[2] * bd + 0.09), 'triangle', 0.17);
+    songTone(n[1] + 12, t, 0.16, 'sine', 0.05);
+    song.noteIdx++;
+  }
+  while(song.beatIdx < 68){
+    const b = song.beatIdx;
+    const t = song.startCtx + (ULTRA_INTRO_BEATS + b) * bd;
+    if(t > ahead) break;
+    const chord = b < 0 ? CHORD_C : CHORD_BARS[Math.floor(b / 4)];
+    const beatInBar = ((b % 4) + 4) % 4;
+    if(b < 0) songTone(84, t, 0.06, 'sine', 0.08); // カウントインの合図
+    if(beatInBar === 0) songTone(chord[0], t, bd * 1.6, 'sine', 0.14);
+    if(beatInBar === 2) songTone(chord[0] + 7, t, bd * 1.4, 'sine', 0.11);
+    if(beatInBar === 1 || beatInBar === 3)
+      chord[1].forEach(m => songTone(m, t, bd * 0.9, 'triangle', 0.032));
+    songShaker(t, beatInBar === 0 ? 0.055 : 0.035);
+    songShaker(t + bd / 2, 0.022);
+    song.beatIdx++;
+  }
+}
+document.addEventListener('visibilitychange', function(){
+  if(gameMode === 'ultra' && state === 'fly' && audioCtx){
+    if(document.hidden) audioCtx.suspend(); else audioCtx.resume();
+  }
 });
 
 /* ---------- ゲーム状態 ---------- */
@@ -124,6 +314,40 @@ const TOTAL = 5;
 const HOUSE_COLORS = ['#7a4a3a','#3f5a78','#5d4a7a','#476b4f','#7a6242'];
 const HOUSE_GAP = 700; // 家と家の間隔（ワールド座標）
 const CHIMNEY_COUNTS = [1, 1, 2, 1, 2]; // 煙突の数：ポン ポン ポポン ポン ポポン
+
+/* ---------- ウルトラハードクリスマス（音ゲー） ----------
+   ジングル・ベルのサビ（16小節）。[拍, MIDIノート, 長さ(拍)]
+   各メロディ音が1軒の家（煙突1つ）に対応し、拍に合わせて落とすと入る。 */
+const ULTRA_BPM = 300;          // ジングル・ベル2倍速（150→300）
+const ULTRA_SPEED = 826;        // 通常118の7倍（飛行速度はそのまま）
+const ULTRA_PERFECT_WINDOW = 0.038; // ぴったり判定（2倍速に合わせて半分）
+const ULTRA_GOOD_WINDOW = 0.08;     // おしい判定（同上。1拍0.2秒の半分未満）
+const ULTRA_INTRO_BEATS = 4;    // 1小節のカウントイン
+const MELODY = [
+  [0,64,1],[1,64,1],[2,64,2],
+  [4,64,1],[5,64,1],[6,64,2],
+  [8,64,1],[9,67,1],[10,60,1],[11,62,1],
+  [12,64,4],
+  [16,65,1],[17,65,1],[18,65,1],[19,65,1],
+  [20,65,1],[21,64,1],[22,64,1],[23,64,1],
+  [24,64,1],[25,62,1],[26,62,1],[27,64,1],
+  [28,62,2],[30,67,2],
+  [32,64,1],[33,64,1],[34,64,2],
+  [36,64,1],[37,64,1],[38,64,2],
+  [40,64,1],[41,67,1],[42,60,1],[43,62,1],
+  [44,64,4],
+  [48,65,1],[49,65,1],[50,65,1],[51,65,1],
+  [52,65,1],[53,64,1],[54,64,1],[55,64,1],
+  [56,67,1],[57,67,1],[58,65,1],[59,62,1],
+  [60,60,4],
+  [64,60,4]
+];
+/* デカ目のシンバル「ジャーン」を重ねる拍（サビ真ん中のテーンと、最後の50音目） */
+const CYMBAL_BEATS = [30, 64];
+/* 小節ごとのコード [ベース音, 三和音] */
+const CHORD_C = [48,[60,64,67]], CHORD_F = [53,[65,69,72]], CHORD_G = [55,[67,71,74]];
+const CHORD_BARS = [CHORD_C,CHORD_C,CHORD_C,CHORD_C,CHORD_F,CHORD_C,CHORD_C,CHORD_G,
+                    CHORD_C,CHORD_C,CHORD_C,CHORD_C,CHORD_F,CHORD_C,CHORD_G,CHORD_C,CHORD_C];
 
 let state = 'title'; // title | fly | dawn | morning | end
 let worldX = 0;              // スクロール量
@@ -142,31 +366,68 @@ let endT = 0;                // クリア画面になってからの経過時間
 let morning = null;          // 朝の場面データ
 let endShown = false;
 let snowflakes = [];
+let gameMode = 'normal';     // normal | ultra
+let totalTargets = TOTAL;
+let ultraT = 0;              // 曲の再生位置（秒）
+let ultraFallTime = 0.30;    // タップから煙突到着までの時間（拍判定と家配置の基準）。7倍速でも拍の瞬間に煙突が画面内（ぽよんの約248px先）に来るよう短縮
+let ultraGravity = 1500;
+let judgeText = '', judgeKind = '', judgeT = 0;
+let combo = 0, maxCombo = 0, perfectCount = 0, goodCount = 0;
+function showJudge(text, kind){ judgeText = text; judgeKind = kind; judgeT = 0.6; }
 
 function groundY(){ return H * 0.80; }
 
-function resetGame(toMorning){
+function resetGame(toMorning, mode){
+  gameMode = toMorning ? 'normal' : (mode || 'normal');
   worldX = 0; time = 0; presents = []; buried = []; delivered = 0; passedHouses = 0;
   dropCooldown = 0; teachStage = 0; dawnT = 0; endT = 0; morning = null; endShown = false;
   poyonBubble = ''; poyonBubbleT = 0;
+  judgeText = ''; judgeT = 0; combo = 0; maxCombo = 0; perfectCount = 0; goodCount = 0;
+  ultraT = 0;
   houses = [];
-  for(let i=0;i<TOTAL;i++){
-    const nChim = CHIMNEY_COUNTS[i];
-    houses.push({
-      wx: W + 260 + i * HOUSE_GAP,
-      color: HOUSE_COLORS[i],
-      done:false, success:false,
-      chimneys: nChim, hits: new Array(nChim).fill(false),
-      bubble:'', bubbleT:0, bubbleKind:''
+  if(gameMode === 'ultra'){
+    // 拍の瞬間にタップすれば、落下時間ぶん進んだ煙突の真上にプレゼントが届く配置
+    const beatDur = 60 / ULTRA_BPM;
+    const poyonX = W * 0.24;
+    const dist = Math.max(60, (groundY() - 143) - (H * 0.26 + 18));
+    ultraGravity = Math.max(700, (dist - 40 * ultraFallTime) / (0.5 * ultraFallTime * ultraFallTime));
+    houses = MELODY.map(function(n, i){
+      const targetTime = (ULTRA_INTRO_BEATS + n[0]) * beatDur;
+      return {
+        wx: poyonX + ULTRA_SPEED * (targetTime + ultraFallTime) - 37,
+        color: HOUSE_COLORS[i % HOUSE_COLORS.length],
+        done:false, success:false,
+        chimneys: 1, hits: [false],
+        bubble:'', bubbleT:0, bubbleKind:'',
+        targetTime: targetTime, judged:false, missed:false
+      };
     });
+    totalTargets = houses.length;
+    teachStage = 99;
+    poyon.x = poyonX; poyon.y = H * 0.26;
+    sayPoyon('うたに あわせて おとすよ', 2.6);
+    startSong();
+  } else {
+    stopSong();
+    totalTargets = TOTAL;
+    for(let i=0;i<TOTAL;i++){
+      const nChim = CHIMNEY_COUNTS[i];
+      houses.push({
+        wx: W + 260 + i * HOUSE_GAP,
+        color: HOUSE_COLORS[i],
+        done:false, success:false,
+        chimneys: nChim, hits: new Array(nChim).fill(false),
+        bubble:'', bubbleT:0, bubbleKind:''
+      });
+    }
   }
-  hudCount.textContent = '0 / ' + TOTAL;
+  hudCount.textContent = '0 / ' + totalTargets;
   if(toMorning){
     // デバッグ用：配達済み3軒・埋没2個の状態で朝から
     delivered = 3; passedHouses = 5;
     houses.forEach((h,i)=>{ h.done = true; h.success = i < 3; h.hits = h.hits.map(()=> i < 3); });
     buried = [{houseIdx:3},{houseIdx:4}];
-    hudCount.textContent = delivered + ' / ' + TOTAL;
+    hudCount.textContent = delivered + ' / ' + totalTargets;
     startDawn();
   } else {
     state = 'fly';
@@ -175,6 +436,7 @@ function resetGame(toMorning){
 
 function startDawn(){
   state = 'dawn'; dawnT = 0; presents = [];
+  stopSong();
 }
 
 /* 朝の場面：埋もれたプレゼントをふわもんが掘り出す（ちゃんと表示する） */
@@ -182,15 +444,17 @@ function startMorning(){
   state = 'morning';
   const n = buried.length;
   const diggers = [];
-  // 埋没プレゼント1個につき掘るふわもん1匹
-  for(let i=0;i<n;i++){
-    const x = W * (0.18 + 0.64 * (n===1 ? 0.5 : i/(n-1)));
-    diggers.push({ x:x, presentX:x, phase:'dig', t: i*1.4, dug:false, bubble:'', bubbleT:0, hop:0 });
+  // 埋没プレゼント1個につき掘るふわもん1匹（多いときは代表で6匹まで）
+  const diggerCount = Math.min(n, 6);
+  for(let i=0;i<diggerCount;i++){
+    const x = W * (0.18 + 0.64 * (diggerCount===1 ? 0.5 : i/(diggerCount-1)));
+    diggers.push({ x:x, presentX:x, phase:'dig', t: i*(diggerCount>2?0.55:1.4), dug:false, bubble:'', bubbleT:0, hop:0 });
   }
-  // 成功した家のふわもんも、プレゼントを抱えて並ぶ
+  // 成功した家のふわもんも、プレゼントを抱えて並ぶ（多いときは代表で6匹まで）
   const greeters = [];
-  for(let i=0;i<delivered;i++){
-    const x = W * (0.14 + 0.2*i);
+  const greeterCount = Math.min(delivered, 6);
+  for(let i=0;i<greeterCount;i++){
+    const x = greeterCount <= 5 ? W * (0.14 + 0.2*i) : W * (0.10 + 0.15*i);
     greeters.push({ x: Math.min(x, W*0.9), bubble:'', bubbleT:0 });
   }
   morning = { diggers:diggers, greeters:greeters, t:0, allDugAt: -1, poyonLanded:false, dugTotal:n };
@@ -385,14 +649,40 @@ const SLEEPY_PHRASES = [
 /* ---------- 更新 ---------- */
 function dropPresent(){
   if(state !== 'fly' || dropCooldown > 0) return;
-  dropCooldown = 0.16; // 連打（ポポン）が効く間隔
-  presents.push({ x: poyon.x, y: poyon.y + 18, vy: 20, spin: 0 });
-  sndDrop();
+  const ultra = gameMode === 'ultra';
+  dropCooldown = ultra ? 0.05 : 0.16; // 連打（ポポン）が効く間隔（ウルトラは2倍速に合わせて短縮）
+  const p = { x: poyon.x, y: poyon.y + 18, vy: ultra ? 40 : 20, vx: 0, spin: 0, aimed: false, targetHouse: null };
+  presents.push(p);
+  if(!ultra){ sndDrop(); return; }
+  sndSleighBell(); // 落とすたびにシャン🎶
+  // 音ゲー判定：いちばん近い拍とのずれで決める
+  const st = songTime();
+  let best = null, bestDiff = 1e9;
+  houses.forEach(h=>{
+    if(h.judged) return;
+    const d = Math.abs(st - h.targetTime);
+    if(d < bestDiff){ bestDiff = d; best = h; }
+  });
+  if(best && bestDiff <= ULTRA_GOOD_WINDOW){
+    best.judged = true;
+    p.aimed = true;
+    p.targetHouse = best;
+    // 到着時刻に煙突の真上に来るよう横の勢いを付ける（ぴったりなら真下）
+    const chimAtArrival = best.wx - (worldX + ULTRA_SPEED * ultraFallTime) + 37;
+    p.vx = (chimAtArrival - p.x) / ultraFallTime;
+    combo++; if(combo > maxCombo) maxCombo = combo;
+    if(bestDiff <= ULTRA_PERFECT_WINDOW){ perfectCount++; showJudge('ぴったり！', 'perfect'); }
+    else { goodCount++; showJudge('おしい！', 'good'); }
+  } else if(st >= ULTRA_INTRO_BEATS * (60 / ULTRA_BPM) - ULTRA_GOOD_WINDOW){
+    combo = 0;
+    showJudge('はずれ', 'miss');
+  }
 }
 
 function update(dt){
   time += dt;
   if(poyonBubbleT > 0) poyonBubbleT -= dt;
+  if(judgeT > 0) judgeT -= dt;
   if(dropCooldown > 0) dropCooldown -= dt;
 
   // 雪
@@ -403,11 +693,19 @@ function update(dt){
   snowflakes = snowflakes.filter(f=> f.y < groundY()+6);
 
   if(state === 'fly'){
-    const speed = 118;
-    worldX += speed * dt;
-    poyon.x = W * 0.30;
-    poyon.bob += dt * 2.2;
-    poyon.y = H * 0.26 + Math.sin(poyon.bob) * 9;
+    const ultra = gameMode === 'ultra';
+    const speed = ultra ? ULTRA_SPEED : 118;
+    if(ultra){
+      // 曲の時計に世界を合わせる（音と家がずれない）
+      scheduleSong();
+      ultraT = songTime();
+      worldX = speed * Math.max(0, ultraT);
+    } else {
+      worldX += speed * dt;
+    }
+    poyon.x = W * (ultra ? 0.24 : 0.30);
+    poyon.bob += dt * (ultra ? 6 : 2.2);
+    poyon.y = H * 0.26 + Math.sin(poyon.bob) * (ultra ? 5 : 9);
 
     // 場面の物が教える：開始直後はぽよん本人が言い、家が近づくとふわもん本人が眠そうにひとこと言う
     if(teachStage === 0 && time > 0.7){ sayPoyon('タップで プレゼント おとすよ', 2.8); teachStage = 1; }
@@ -419,22 +717,27 @@ function update(dt){
     houses.forEach((h, idx)=>{
       const sx = h.wx - worldX;
       h.screenX = sx;
-      if(!h.done && sx < W + 190 && sx > W*0.35 && h.bubbleT <= 0 && h.bubbleKind !== 'sleepy'){
+      if(gameMode !== 'ultra' && !h.done && sx < W + 190 && sx > W*0.35 && h.bubbleT <= 0 && h.bubbleKind !== 'sleepy'){
         // 煙突2つの家は、ふわもん本人が「ふたつある」ことをその場で教える
         h.bubble = h.chimneys === 2 ? 'えんとつ ふたつ あるよー' : SLEEPY_PHRASES[idx % SLEEPY_PHRASES.length];
         h.bubbleKind = 'sleepy'; h.bubbleT = 3.2;
       }
       if(h.bubbleT > 0) h.bubbleT -= dt;
+      // 音ゲー：拍を過ぎたら見逃し（罰はなし、コンボが切れるだけ）
+      if(ultra && !h.judged && ultraT > h.targetTime + ULTRA_GOOD_WINDOW){
+        h.judged = true; h.missed = true; combo = 0;
+        showJudge('はずれ', 'miss');
+      }
       // 通り過ぎた
       if(!h.done && sx < -130){
         h.done = true; passedHouses++;
         if(!h.success && h.hits.some(Boolean)){
           // 煙突2つの家で片方だけ入った場合も、入った分は届いたことにする
           h.success = true; delivered++;
-          hudCount.textContent = delivered + ' / ' + TOTAL;
+          hudCount.textContent = delivered + ' / ' + totalTargets;
         }
         if(!h.success){ /* 外れても怒られない。雪に埋もれた分は朝に掘る */ }
-        if(passedHouses >= TOTAL){
+        if(gameMode !== 'ultra' && passedHouses >= totalTargets){
           setTimeout(()=>{ if(state==='fly') startDawn(); }, 600);
         }
       }
@@ -443,11 +746,14 @@ function update(dt){
     // プレゼント落下
     const gy = groundY();
     presents.forEach(p=>{
-      p.vy += 300 * dt;
+      p.prevY = p.y;
+      p.vy += (ultra ? ultraGravity : 300) * dt;
       p.y += p.vy * dt;
+      p.x += (p.vx || 0) * dt;
       p.spin += dt * 2;
-      // 真下にまっすぐ落ちるだけ。前への勢いも、煙突への吸い寄せもなし。
+      // 通常は真下にまっすぐ落ちるだけ。前への勢いも、煙突への吸い寄せもなし。
       // 煙突2つの家でも同じ：ぽよんが煙突の上を通るタイミングで落とせば入る。
+      // ウルトラは拍に合った分だけ、煙突へ届く横の勢いが付く。
     });
     presents = presents.filter(p=>{
       // 煙突判定（煙突ごとに判定。2つある家は両方入れて成功）
@@ -456,17 +762,23 @@ function update(dt){
         for(let ci=0; ci<h.chimneyScreens.length; ci++){
           if(h.hits[ci]) continue;
           const c = h.chimneyScreens[ci];
-          if(Math.abs(p.x - c.x) < c.w/2 + 4 && p.y >= c.top - 4 && p.y <= c.top + 16){
+          // 拍に合った分は到着時刻に煙突の真上に来る計算なので、7倍速でフレーム間に
+          // 位置が飛んでも取りこぼさないよう、狙った家については煙突の高さを
+          // 横切った時点で入ったことにする
+          const isTarget = p.aimed && p.targetHouse === h;
+          if((isTarget || Math.abs(p.x - c.x) < c.w/2 + (p.aimed ? 12 : 4)) && p.y >= c.top - 4 && (p.prevY === undefined ? p.y : p.prevY) <= c.top + (isTarget ? 60 : 16)){
             h.hits[ci] = true;
             if(h.hits.every(Boolean)){
               h.success = true; h.done = true; delivered++; passedHouses++;
-              hudCount.textContent = delivered + ' / ' + TOTAL;
-              if(passedHouses >= TOTAL){
+              hudCount.textContent = delivered + ' / ' + totalTargets;
+              if(gameMode !== 'ultra' && passedHouses >= totalTargets){
                 setTimeout(()=>{ if(state==='fly') startDawn(); }, 600);
               }
               h.bubble = 'ありがとぅー！'; h.bubbleKind = 'thanks'; h.bubbleT = 2.6;
-              sayPoyon(h.chimneys === 2 ? 'ポポン！やったー' : 'やったー', 1.4);
-              sndSuccess();
+              if(gameMode !== 'ultra'){
+                sayPoyon(h.chimneys === 2 ? 'ポポン！やったー' : 'やったー', 1.4);
+                sndSuccess();
+              }
             } else {
               // 1つ目が入った：ふわもん本人が「もうひとつ」をその場で教える
               h.bubble = 'もう ひとつ！'; h.bubbleKind = 'onemore'; h.bubbleT = 2.2;
@@ -478,12 +790,12 @@ function update(dt){
       }
       // 雪に落ちたら埋もれる（シュール演出）
       if(p.y >= gy - 6){
-        buried.push({ houseIdx: -1 });
-        sndThud();
+        if(buried.length < 99) buried.push({ houseIdx: -1 });
+        if(gameMode !== 'ultra') sndThud();
         // 近くの家のふわもんが自分の吹き出しでひとこと
         let nearest = null, nd = 1e9;
         houses.forEach(h=>{ const d = Math.abs((h.screenX||9999) - p.x); if(d<nd){ nd=d; nearest=h; } });
-        if(nearest && nd < 260 && nearest.bubbleKind !== 'thanks'){
+        if(gameMode !== 'ultra' && nearest && nd < 260 && nearest.bubbleKind !== 'thanks'){
           nearest.bubble = 'ゆきに うもれた…'; nearest.bubbleKind = 'snow'; nearest.bubbleT = 2.2;
         }
         // 埋もれたプレゼントは飛行画面には残さない（その場で消える。朝の掘り出しで表示する）
@@ -491,10 +803,14 @@ function update(dt){
       }
       return p.x > -40 && p.x < W + 60;
     });
+    // 曲が終わったら朝へ
+    if(ultra && ultraT > (ULTRA_INTRO_BEATS + 68) * (60 / ULTRA_BPM) + 1.0){
+      startDawn();
+    }
   }
   else if(state === 'dawn'){
     dawnT += dt;
-    poyon.x = W * 0.30; poyon.y = H*0.26 + Math.sin(time*2.2)*9;
+    poyon.x = W * (gameMode === 'ultra' ? 0.24 : 0.30); poyon.y = H*0.26 + Math.sin(time*2.2)*9;
     if(dawnT > 2.2) startMorning();
   }
   else if(state === 'morning' && morning){
@@ -523,15 +839,20 @@ function update(dt){
       endShown = true; state = 'end'; endT = 0;
       sndJingle();
       const dug = morning.dugTotal;
+      let base;
       if(delivered > 0 && dug > 0){
-        endText.textContent = 'えんとつ配達 ' + delivered + '軒。ゆきに埋もれた ' + dug + '個は、朝に みんなで ほりだしました。ぜんぶ ちゃんと とどきました( ʘ ө ʘ )';
+        base = 'えんとつ配達 ' + delivered + '軒。ゆきに埋もれた ' + dug + '個は、朝に みんなで ほりだしました。ぜんぶ ちゃんと とどきました';
       } else if(delivered > 0){
-        endText.textContent = 'えんとつ配達 ' + delivered + '軒。ゆきに埋もれた分は ありませんでした。ぜんぶ ちゃんと とどきました( ʘ ө ʘ )';
+        base = 'えんとつ配達 ' + delivered + '軒。ゆきに埋もれた分は ありませんでした。ぜんぶ ちゃんと とどきました';
       } else if(dug > 0){
-        endText.textContent = 'えんとつは 0軒でしたが、ゆきに埋もれた ' + dug + '個は、朝に みんなで ほりだして わたりました( ʘ ө ʘ )';
+        base = 'えんとつは 0軒でしたが、ゆきに埋もれた ' + dug + '個は、朝に みんなで ほりだして わたりました';
       } else {
-        endText.textContent = 'プレゼントは ぜんぶ そらを とんでいきました。ふわもんは 朝まで まっています( ʘ ө ʘ )';
+        base = 'プレゼントは ぜんぶ そらを とんでいきました。ふわもんは 朝まで まっています';
       }
+      if(gameMode === 'ultra'){
+        base += '。ぴったり ' + perfectCount + '回、おしい ' + goodCount + '回、さいだい ' + maxCombo + 'コンボでございました';
+      }
+      endText.textContent = base + '( ʘ ө ʘ )';
       endScreen.classList.remove('hidden');
     }
   }
@@ -602,6 +923,24 @@ function draw(){
   if(state!=='fly'){ [W*0.06, W*0.94].forEach((tx,i)=>drawTree(tx, i*2.1)); }
 
   if(state === 'fly'){
+    const ultra = gameMode === 'ultra';
+    if(ultra){
+      // 超高速の風の線
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for(let i=0;i<14;i++){
+        const lx = W + 120 - ((time * 1850 + i * 173) % (W + 240));
+        const ly = 24 + ((i * 67) % Math.max(80, gy * 0.68));
+        const len = 42 + (i % 4) * 18;
+        ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + len, ly); ctx.stroke();
+      }
+      // 落下ガイド（ぽよんの真下）
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
+      ctx.setLineDash([4, 9]);
+      ctx.beginPath(); ctx.moveTo(poyon.x, poyon.y + 26); ctx.lineTo(poyon.x, gy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     // 家々
     houses.forEach(h=>{
       const sx = h.wx - worldX;
@@ -619,13 +958,91 @@ function draw(){
     });
     // 落下中プレゼント
     presents.forEach(p=>{ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(p.spin)*0.25); drawPresentShape(0,0,1); ctx.restore(); });
-    // ぽよん
-    drawPoyon(poyon.x, poyon.y, 1, false);
+    if(ultra){
+      // 次の煙突に目印（♪と金の輪）
+      const next = houses.find(h => !h.judged);
+      if(next && next.chimneyScreens && next.chimneyScreens[0]){
+        const c = next.chimneyScreens[0];
+        ctx.save();
+        ctx.strokeStyle = 'rgba(246,196,83,0.95)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(c.x, c.top + 4, 21, 13, 0, 0, Math.PI*2); ctx.stroke();
+        ctx.fillStyle = '#f6c453';
+        ctx.font = '700 21px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('♪', c.x, c.top - 22 + Math.sin(time * 6) * 3);
+        ctx.restore();
+      }
+      // 拍の輪（ぽよんのまわりで拍ごとに広がる）
+      const phase = ((ultraT / (60 / ULTRA_BPM)) % 1 + 1) % 1;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(246,196,83,' + ((1 - phase) * 0.55).toFixed(3) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(poyon.x, poyon.y, 30 + phase * 20, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+    // ぽよん（ウルトラは前のめり）
+    if(ultra){
+      ctx.save(); ctx.translate(poyon.x, poyon.y); ctx.rotate(0.14);
+      drawPoyon(0, 0, 1, false);
+      ctx.restore();
+    } else {
+      drawPoyon(poyon.x, poyon.y, 1, false);
+    }
     if(poyonBubbleT > 0) drawBubble(poyon.x, poyon.y - 34, poyonBubble);
-    // 進み具合
-    ctx.fillStyle = 'rgba(255,247,230,0.9)';
-    ctx.font = '700 14px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('とおりすぎた家 ' + passedHouses + ' / ' + TOTAL, 12, 24);
+    if(ultra){
+      // ノーツレーン：♪が輪に重なった瞬間がタップの拍
+      const laneY = 58, laneSpeed = 480; // 2倍速に合わせて♪の流れる速さも2倍
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(16, laneY); ctx.lineTo(W - 16, laneY); ctx.stroke();
+      ctx.strokeStyle = '#f6c453'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(poyon.x, laneY, 13, 0, Math.PI*2); ctx.stroke();
+      houses.forEach(h=>{
+        if(h.judged) return;
+        const mx = poyon.x + (h.targetTime - ultraT) * laneSpeed;
+        if(mx < 10 || mx > W - 6) return;
+        ctx.fillStyle = '#ffe9a8';
+        ctx.beginPath(); ctx.arc(mx, laneY, 9, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#7a1f4d';
+        ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('♪', mx, laneY + 1);
+      });
+      ctx.restore();
+      // コンボ：伸びるほど文字が大きくなり、色が移り変わる
+      if(combo >= 2){
+        const size = Math.min(W * 0.13, 19 + combo * 0.6);
+        const hue = ((52 - combo * 6) % 360 + 360) % 360;
+        ctx.save();
+        ctx.fillStyle = 'hsl(' + hue + ', 100%, 74%)';
+        ctx.strokeStyle = 'rgba(20,16,40,0.65)';
+        ctx.lineWidth = Math.max(3, size / 9);
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = 'hsla(' + hue + ', 100%, 65%, 0.75)';
+        ctx.shadowBlur = 5 + combo * 0.25;
+        ctx.font = '800 ' + size.toFixed(1) + 'px "Hiragino Maru Gothic ProN",sans-serif';
+        ctx.textAlign = 'center';
+        const label = combo + ' コンボ';
+        const comboY = 14 + size * 0.75;
+        ctx.strokeText(label, W / 2, comboY);
+        ctx.fillText(label, W / 2, comboY);
+        ctx.restore();
+      }
+      // 判定
+      if(judgeT > 0){
+        const pop = 1 + judgeT * 0.45;
+        ctx.save();
+        ctx.fillStyle = judgeKind === 'perfect' ? '#f6c453' : (judgeKind === 'good' ? '#7ee2a0' : 'rgba(200,212,235,0.9)');
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 7;
+        ctx.font = '800 ' + Math.round(36 * pop) + 'px "Hiragino Maru Gothic ProN",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(judgeText, W / 2, H * 0.42);
+        ctx.restore();
+      }
+    } else {
+      // 進み具合
+      ctx.fillStyle = 'rgba(255,247,230,0.9)';
+      ctx.font = '700 14px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('とおりすぎた家 ' + passedHouses + ' / ' + totalTargets, 12, 24);
+    }
   }
   else if(state === 'dawn'){
     drawPoyon(poyon.x, poyon.y, 1, false);
@@ -730,15 +1147,22 @@ document.getElementById('startBtn').addEventListener('click', function(){
   ac(); sndJingle();
   titleScreen.classList.add('hidden');
   endScreen.classList.add('hidden');
-  resetGame(false);
+  resetGame(false, 'normal');
+});
+document.getElementById('ultraBtn').addEventListener('click', function(){
+  ac();
+  titleScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  resetGame(false, 'ultra');
 });
 document.getElementById('againBtn').addEventListener('click', function(){
   ac();
   endScreen.classList.add('hidden');
-  resetGame(false);
+  resetGame(false, gameMode);
 });
 document.getElementById('quitBtn').addEventListener('click', function(){
   state = 'title';
+  stopSong();
   endScreen.classList.add('hidden');
   titleScreen.classList.remove('hidden');
 });
