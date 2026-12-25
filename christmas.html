@@ -127,47 +127,34 @@ function sndSleighBell(){
     const d = bellBuf.getChannelData(0);
     for(let i=0;i<d.length;i++) d[i] = Math.random() * 2 - 1;
   }
-  // 小さい鈴が何個もいっしょに鳴る感じ：振りのたびに、大きさの違う鈴の
-  // 非整数倍の倍音を少しずつずらして重ね、高くキラキラした金属の余韻を残す
+  // 軽い鈴：音源はノイズ2本＋金属の倍音3本の計5個だけ。
+  // 振りは音源を増やさず、音量の山を最初と約0.04秒後の2回作って表す。
   const detune = 0.99 + Math.random() * 0.02; // タップごとに少しだけ音程がゆれる
-  const bells = [5230, 6410, 7820, 9340, 11260];
-  [[0, 1], [0.035, 0.62], [0.075, 0.38]].forEach(function(shake){
-    const off = shake[0], amp = shake[1];
-    // 鈴の胴の響き：ノイズを狭い帯域で共鳴させる（シャッという擦れ＋金属感）
-    [6800, 10200].forEach(function(f, i){
-      const src = a.createBufferSource(); src.buffer = bellBuf;
-      const bp = a.createBiquadFilter(); bp.type = 'bandpass';
-      bp.frequency.value = f * detune; bp.Q.value = 7;
-      const g = a.createGain();
-      g.gain.setValueAtTime(0.0001, t0 + off);
-      g.gain.exponentialRampToValueAtTime((i ? 0.07 : 0.11) * amp, t0 + off + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.2);
-      src.connect(bp); bp.connect(g); g.connect(a.destination);
-      src.start(t0 + off); src.stop(t0 + off + 0.24);
-    });
-    // 鈴ごとの倍音（基音＋1.51倍の非整数倍）でチリチリと光る余韻
-    bells.forEach(function(f, i){
-      [[f, 0.030], [f * 1.51, 0.015]].forEach(function(part){
-        const o = a.createOscillator(), g = a.createGain();
-        const t = t0 + off + i * 0.006 + Math.random() * 0.004;
-        const decay = 0.58 - i * 0.055;
-        o.type = 'sine'; o.frequency.value = part[0] * detune;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(part[1] * amp, t + 0.002);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-        o.connect(g); g.connect(a.destination);
-        o.start(t); o.stop(t + decay + 0.05);
-      });
-    });
+  function shakeEnv(g, peak, dur){
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + 0.003);
+    g.gain.exponentialRampToValueAtTime(peak * 0.35, t0 + 0.032);
+    g.gain.exponentialRampToValueAtTime(peak * 0.6, t0 + 0.043); // 2回目の振り
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  }
+  // 鈴の胴の響き：低めの帯域ノイズで、小さいスピーカーでも聞こえやすく
+  [[4500, 0.17, 0.20], [7500, 0.12, 0.16]].forEach(function(part){
+    const src = a.createBufferSource(); src.buffer = bellBuf;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = part[0] * detune; bp.Q.value = 4;
+    const g = a.createGain();
+    shakeEnv(g, part[1], part[2]);
+    src.connect(bp); bp.connect(g); g.connect(a.destination);
+    src.start(t0); src.stop(t0 + part[2] + 0.02);
   });
-  // いちばん高いキラッという一粒
-  const ping = a.createOscillator(), pg = a.createGain();
-  ping.type = 'sine'; ping.frequency.value = 13900 * detune;
-  pg.gain.setValueAtTime(0.0001, t0);
-  pg.gain.exponentialRampToValueAtTime(0.013, t0 + 0.002);
-  pg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
-  ping.connect(pg); pg.connect(a.destination);
-  ping.start(t0); ping.stop(t0 + 0.37);
+  // 金属の倍音3本で、短いキラッとした余韻を残す
+  [[4200, 0.050, 0.28], [6100, 0.040, 0.25], [8300, 0.028, 0.21]].forEach(function(part){
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.value = part[0] * detune;
+    shakeEnv(g, part[1], part[2]);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + part[2] + 0.02);
+  });
 }
 
 document.getElementById('soundBtn').addEventListener('click', function(e){
@@ -320,8 +307,8 @@ const CHIMNEY_COUNTS = [1, 1, 2, 1, 2]; // 煙突の数：ポン ポン ポポ�
    各メロディ音が1軒の家（煙突1つ）に対応し、拍に合わせて落とすと入る。 */
 const ULTRA_BPM = 300;          // ジングル・ベル2倍速（150→300）
 const ULTRA_SPEED = 826;        // 通常118の7倍（飛行速度はそのまま）
-const ULTRA_PERFECT_WINDOW = 0.038; // ぴったり判定（2倍速に合わせて半分）
-const ULTRA_GOOD_WINDOW = 0.08;     // おしい判定（同上。1拍0.2秒の半分未満）
+const ULTRA_PERFECT_WINDOW = 0.060; // ぴったり判定
+const ULTRA_GOOD_WINDOW = 0.095;    // おしい判定（1拍0.2秒の半分未満）
 const ULTRA_INTRO_BEATS = 4;    // 1小節のカウントイン
 const MELODY = [
   [0,64,1],[1,64,1],[2,64,2],
