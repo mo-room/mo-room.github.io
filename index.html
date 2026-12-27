@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- moruum v107 -->
+<!-- moruum v108 -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -379,6 +379,8 @@
 
   var pictureMode = 'normal';
   var previewOwner = false;
+  var supportClosedDate = '';
+  var supportGreetingDone = false;
   try { pictureMode = localStorage.getItem('clerk-picture-cache') || 'normal'; } catch (e) {}
   fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/picture.json')
     .then(function(r) { return r.json(); })
@@ -394,7 +396,7 @@
     var h = new Date().getHours();
     var evening = (h >= 17 || h < 6);
     var mins = h * 60 + new Date().getMinutes();
-    var owner = previewOwner || (mins >= 1140 && mins < 1200);
+    var owner = ownerNow();
     var src = owner ? (pictureMode === 'mini' ? 'room-mini-owner.webp' : 'room-owner.webp')
       : (pictureMode === 'mini' ? (evening ? 'room-mini-evening.webp' : 'room-mini.webp')
       : (evening ? 'room-evening.webp' : 'room.webp'));
@@ -417,6 +419,14 @@
     }).catch(function() {});
     applyPicture();
   }
+  fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/supportClosedDate.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (typeof data === 'string') supportClosedDate = data;
+      applyPicture();
+      maybeSupportGreeting();
+    })
+    .catch(function() {});
   applyPicture();
 
   function applyXmas() {
@@ -430,7 +440,9 @@
   setInterval(applyXmas, 30000);
   // 開いたままの画面でも、店主の19時〜20時と昼夜の切り替えが反映されるよう定期的に見直す
   setInterval(applyPicture, 30000);
-  if (ownerNow()) {
+  function maybeSupportGreeting() {
+    if (supportGreetingDone || !ownerNow()) return;
+    supportGreetingDone = true;
     setTimeout(function() {
       addSupportMsg('店主ヲ再起動シテオリマス。イマノウチニ、ゴ要望ナド書キ込ンデクダサイ。', 'from-clerk');
       addSupportMsg('ゲームの感想と、次回作への要望や期待、そしてアイデアを書いてください。できれば、お名前も教えてください( ʘ ө ʘ )', 'from-owner');
@@ -439,6 +451,7 @@
       method: 'POST', body: JSON.stringify({ at: Date.now() })
     }).catch(function() {});
   }
+  maybeSupportGreeting();
   // 切り替えが重くならないよう、裏で先に読み込んでおく
   window.addEventListener('load', function() {
     ['room.webp', 'room-evening.webp', 'room-mini.webp', 'room-mini-evening.webp', 'room-owner.webp', 'room-mini-owner.webp'].forEach(function(src) {
@@ -498,7 +511,8 @@
   function ownerNow() {
     var d = new Date();
     var mins = d.getHours() * 60 + d.getMinutes();
-    return previewOwner || (mins >= 1140 && mins < 1200);
+    var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return previewOwner || (mins >= 1140 && mins < 1200 && supportClosedDate !== today);
   }
   var ownerLines = [
     'もるサポです。店主が立っております( ʘ ө ʘ )',
