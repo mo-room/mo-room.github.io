@@ -523,19 +523,58 @@
     '見回り中です。20時には帰ります( ʘ ө ʘ )'
   ];
   function pokeOwner() { toggleSupport(); }
-  // 最初につついたときだけ最新情報を言う（文面は /clerk/latest で差し替えられる）
-  var latestInfo = '最新情報です。『クラッシュしない・ロワイヤル』に、ジャイアントの花飾りと桃箱の連携が増えました。';
+  // 最新情報（文面は /clerk/latest で差し替えられる）
+  // ページを開いて少ししたら、タップされなくても1度だけ宣伝する。
+  // すでに会話・入力が始まっている場合や、もるサポ対応中は割り込まない。
+  var latestInfo = null;
+  var pokedClerkOnce = false;
+  var clerkInteracted = false;
+  var autoAnnounceTimer = null;
+  var pageOpenedAt = Date.now();
+  var sayOriginal = say;
+  say = function(text, ms, isAutoAnnounce) {
+    if (!isAutoAnnounce) {
+      clerkInteracted = true;
+      if (autoAnnounceTimer) { clearTimeout(autoAnnounceTimer); autoAnnounceTimer = null; }
+    }
+    sayOriginal(text, ms);
+  };
+  var chatInputEl = document.getElementById('chat-input');
+  if (chatInputEl) {
+    chatInputEl.addEventListener('focus', function() { clerkInteracted = true; });
+    chatInputEl.addEventListener('input', function() { clerkInteracted = true; });
+  }
+  function maybeAutoAnnounce() {
+    autoAnnounceTimer = null;
+    if (!latestInfo || pokedClerkOnce || clerkInteracted) return;
+    if (ownerNow()) return;
+    var supportWin = document.getElementById('support-window');
+    if (supportWin && supportWin.classList.contains('open')) return;
+    var active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+    if (chatInputEl && chatInputEl.value.trim()) return;
+    pokedClerkOnce = true;
+    say(latestInfo, 9000, true);
+  }
   fetch('https://moruun-abb09-default-rtdb.firebaseio.com/clerk/latest.json')
     .then(function(r) { return r.json(); })
-    .then(function(data) { if (typeof data === 'string' && data.trim()) latestInfo = data; })
+    .then(function(data) {
+      if (typeof data === 'string' && data.trim()) {
+        latestInfo = data;
+        var wait = Math.max(0, 2500 - (Date.now() - pageOpenedAt));
+        autoAnnounceTimer = setTimeout(maybeAutoAnnounce, wait);
+      }
+    })
     .catch(function() {});
-  var pokedClerkOnce = false;
   function pokeClerk() {
-    if (!pokedClerkOnce) {
+    clerkInteracted = true;
+    if (autoAnnounceTimer) { clearTimeout(autoAnnounceTimer); autoAnnounceTimer = null; }
+    if (!pokedClerkOnce && latestInfo) {
       pokedClerkOnce = true;
-      say(latestInfo);
+      say(latestInfo, 9000, true);
       return;
     }
+    pokedClerkOnce = true;
     say(pokeLines[Math.floor(Math.random() * pokeLines.length)]);
   }
   function toggleNews() {
