@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ぽよんの、もちのび</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #2c3436;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  #stage {
+    position: relative;
+    width: min(100vw, 520px, 64dvh);
+    height: 100%;
+    height: 100dvh;
+    margin: 0 auto;
+    overflow: hidden;
+    box-shadow: 0 0 70px rgba(0,0,0,.5);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: pointer;
+  }
+  #title {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top, 0px));
+    left: 20px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .3em;
+    color: rgba(74, 62, 48, .72);
+    pointer-events: none;
+    z-index: 2;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #171d20; }
+    #title { color: rgba(240, 230, 210, .66); }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="ぽよんの、もちのび。長押しするとぽよんが餅を引っぱって伸び、離すと戻るゲーム"></canvas>
+  <h1 id="title">ぽよんの、もちのび</h1>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var stage = document.getElementById("stage");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  var W = 0, H = 0, S = 1;
+  function resize() {
+    var r = stage.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    W = r.width; H = r.height;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    S = W / 400;
+    layout();
+  }
+
+  function palette() {
+    if (darkQuery.matches) {
+      return {
+        wall: "#39413f", wallLow: "#2e3634",
+        shoji: "#aebfc4", shojiGlow: "#c3d2d6", frame: "#4a3826", frameDark: "#382a1c",
+        hill: "#8fa5ad", pine: "rgba(70,92,96,.55)",
+        tatami: "#5c6647", tatamiAlt: "#66714f", tatamiLine: "#424c33", tatamiEdge: "#33402e",
+        wood: "#7d5636", woodDark: "#5f3f24", woodLight: "#99703f",
+        mochi: "#fffaf0", mochiShade: "#e9d7b8",
+        fade: "#f3ead8"
+      };
+    }
+    return {
+      wall: "#d8cfb8", wallLow: "#c9bd9f",
+      shoji: "#eef2ee", shojiGlow: "#f7faf3", frame: "#7a5a38", frameDark: "#5d4326",
+      hill: "#c3d2d4", pine: "rgba(110,140,140,.45)",
+      tatami: "#a8ad7e", tatamiAlt: "#b3b889", tatamiLine: "#878d5e", tatamiEdge: "#5d6b4a",
+      wood: "#96683d", woodDark: "#744c28", woodLight: "#b3814e",
+      mochi: "#fffaf0", mochiShade: "#efdfc2",
+      fade: "#fdf6e7"
+    };
+  }
+  var P = palette();
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", function () { P = palette(); });
+
+  /* ---------------- sound ---------------- */
+  var audio = null, stretchOsc = null, stretchGain = null;
+  function ensureAudio() {
+    if (!audio) {
+      try { audio = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { audio = null; }
+    }
+    if (audio && audio.state === "suspended") audio.resume();
+  }
+  function tone(fA, fB, dur, type, vol, delay) {
+    if (!audio) return;
+    var t = audio.currentTime + (delay || 0);
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(fA, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(fB, 1), t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol || 0.08, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function startStretchTone() {
+    if (!audio || stretchOsc) return;
+    stretchOsc = audio.createOscillator();
+    stretchGain = audio.createGain();
+    stretchOsc.type = "sine";
+    stretchOsc.frequency.value = 190;
+    stretchGain.gain.value = 0;
+    stretchGain.gain.linearRampToValueAtTime(0.026, audio.currentTime + 0.12);
+    stretchOsc.connect(stretchGain); stretchGain.connect(audio.destination);
+    stretchOsc.start();
+  }
+  function updateStretchTone(e) {
+    if (stretchOsc && audio) {
+      stretchOsc.frequency.setTargetAtTime(190 + e * 330, audio.currentTime, 0.04);
+    }
+  }
+  function stopStretchTone() {
+    if (!stretchOsc || !audio) { stretchOsc = null; stretchGain = null; return; }
+    var o = stretchOsc, g = stretchGain;
+    stretchOsc = null; stretchGain = null;
+    g.gain.setTargetAtTime(0, audio.currentTime, 0.025);
+    setTimeout(function () { try { o.stop(); } catch (err) {} }, 140);
+  }
+  function boing(strength) {
+    tone(150 + strength * 130, 62, 0.34, "sine", 0.085);
+    tone(310 + strength * 220, 120, 0.2, "triangle", 0.035, 0.02);
+  }
+  function bell() {
+    tone(1568, 1560, 0.7, "sine", 0.055);
+    tone(2349, 2340, 0.45, "sine", 0.028, 0.01);
+    tone(1046, 1040, 0.5, "sine", 0.03, 0.02);
+  }
+  function softPlop() {
+    tone(210, 88, 0.3, "triangle", 0.09);
+    tone(523, 659, 0.35, "sine", 0.04, 0.08);
+    tone(784, 880, 0.45, "sine", 0.035, 0.22);
+  }
+
+  /* ---------------- geometry & state ---------------- */
+  var usu = { cx: 0, rimY: 0, w: 0, h: 0 };
+  var moundTopY = 0, homeY = 0, maxStretch = 0;
+  var anchor = { x: 0, y: 0 };
+  var stringBase = 0;
+
+  function layout() {
+    usu.cx = W * 0.5;
+    usu.w = Math.min(W * 0.72, 300 * S + 40);
+    usu.h = H * 0.128;
+    usu.rimY = H * 0.812;
+    moundTopY = usu.rimY - 34 * S;
+    homeY = moundTopY - 27 * S;
+    maxStretch = H * 0.63;
+    anchor.x = W * 0.5;
+    anchor.y = -6 * S;
+    stringBase = H * 0.205;
+  }
+
+  var state = {
+    mode: "idle",        // idle | stretch | return | slip | finale | fade
+    time: 0,
+    ext: 0,              // 0..1 stretch amount
+    extVel: 0,
+    xOff: 0, xVel: 0,    // horizontal offset from center
+    pointerId: null, pointerX: 0,
+    needRelease: false,
+    queued: false,       // pressed while returning: stretch again on landing
+    squash: 0, squashVel: 0,
+    face: "normal", faceT: 0,
+    successes: 0,
+    stringExtra: 0,      // mikan lowers a little per success
+    jiggle: 0,           // mikan jiggle impulse
+    swingPhase: 0,       // accumulated sway phase (keeps motion smooth as speed changes)
+    swingAmpFactor: 0.8, // current sway-width multiplier, eased toward its per-round target
+    mikanFall: null,     // {x,y,vy,rot,vr,landed}
+    finaleT: 0,
+    sleepingStart: true, // asleep on the mochi until the first long-press
+    fadeT: 0, fadeResetDone: false,
+    landedBounce: 0
+  };
+
+  function mikanPos(t) {
+    if (state.mikanFall) {
+      return { x: state.mikanFall.x, y: state.mikanFall.y };
+    }
+    var len = stringBase + state.stringExtra;
+    // Sway width grows each round via swingAmpFactor (0.8 / 1.0 / 1.25),
+    // so the amplitude is 0.168 / 0.21 / 0.2625 rad (0.056 / 0.07 / 0.0875
+    // rad with reduced motion). Even at its widest, plus the jiggle, the
+    // mikan stays well inside the stage.
+    var ang = Math.sin(state.swingPhase) * (reduced ? 0.07 : 0.21) * state.swingAmpFactor
+            + Math.sin(t * 7.5) * 0.05 * state.jiggle;
+    return {
+      x: anchor.x + Math.sin(ang) * len,
+      y: anchor.y + Math.cos(ang) * len,
+      ang: ang, len: len
+    };
+  }
+  function poyonPos(t) {
+    var wob = Math.sin(t * 5.2) * 7 * S * state.ext * state.ext
+            + Math.sin(t * 9.1) * 2.5 * S * state.ext;
+    if (reduced) wob *= 0.3;
+    var breathe = state.mode === "idle" ? Math.sin(t * 2.1) * 2 * S : 0;
+    var sideX = 0, sideY = 0;
+    if (state.mode === "finale" || state.mode === "fade") {
+      // shuffle to the side of the mochi and sleep there
+      var k = Math.min(1, state.finaleT / 0.9);
+      var e = k * k * (3 - 2 * k);
+      sideX = usu.w * 0.34 * e;
+      sideY = 30 * S * e + Math.abs(Math.sin(k * Math.PI * 3)) * -6 * S * (1 - k);
+    }
+    return {
+      x: W * 0.5 + state.xOff + wob + sideX,
+      y: homeY - state.ext * maxStretch + breathe + sideY
+    };
+  }
+  function touchingMikan(t) {
+    var p = poyonPos(t), m = mikanPos(t);
+    var headR = 31 * S * (1 + state.ext * 0.3);
+    var mikanR = 25 * S;
+    return Math.hypot(p.x - m.x, (p.y - headR * 0.55) - m.y) < headR * 0.72 + mikanR;
+  }
+
+  /* ---------------- particles ---------------- */
+  var particles = [];
+  function puff(x, y, n, colors, spread, up) {
+    if (reduced) n = Math.ceil(n / 3);
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var v = (0.3 + Math.random() * 0.9) * spread;
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (up || 0),
+        r: (2 + Math.random() * 4.5) * S, life: 1,
+        decay: 0.014 + Math.random() * 0.02,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        grav: 0.025 * S, sparkle: false
+      });
+    }
+  }
+  function sparkles(x, y, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var d = (20 + Math.random() * 70) * S;
+      particles.push({
+        x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7,
+        vx: (Math.random() - 0.5) * 0.3 * S, vy: -0.35 * S - Math.random() * 0.4 * S,
+        r: (3 + Math.random() * 4) * S, life: 1,
+        decay: 0.008 + Math.random() * 0.01,
+        color: "#f2c14e", grav: -0.004 * S, sparkle: true,
+        rot: Math.random() * Math.PI
+      });
+    }
+  }
+
+  /* ---------------- snow ---------------- */
+  var snow = [];
+  for (var i = 0; i < 60; i++) {
+    snow.push({
+      x: Math.random(), y: Math.random(),
+      r: 0.9 + Math.random() * 2.3,
+      v: 0.012 + Math.random() * 0.028,
+      ph: Math.random() * 6.28
+    });
+  }
+
+  /* ---------------- input ---------------- */
+  function localX(e) {
+    return e.clientX - canvas.getBoundingClientRect().left;
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    ensureAudio();
+    if (state.pointerId !== null) return;
+    state.pointerId = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    state.pointerX = localX(e);
+    if (state.mode === "finale" && state.mikanFall && state.mikanFall.landed) {
+      // tap after the mikan has landed: fade back to the start.
+      // needRelease keeps a held finger from stretching right after the reset.
+      state.mode = "fade";
+      state.fadeT = 0;
+      state.fadeResetDone = false;
+      state.needRelease = true;
+      state.queued = false;
+    } else if (state.mode === "idle" && !state.needRelease) {
+      startStretch();
+    } else if (state.mode === "return" || state.mode === "slip") {
+      state.queued = true;
+    }
+  });
+  function startStretch() {
+    state.sleepingStart = false; // wake up and stretch in one motion
+    state.mode = "stretch";
+    state.extVel = 0;
+    state.queued = false;
+    startStretchTone();
+  }
+  function becomeIdle() {
+    state.mode = "idle";
+    if (state.queued && state.pointerId !== null && !state.needRelease) {
+      startStretch();
+    }
+    state.queued = false;
+  }
+  canvas.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== state.pointerId) return;
+    e.preventDefault();
+    state.pointerX = localX(e);
+  });
+  function release(e) {
+    if (e.pointerId !== state.pointerId) return;
+    state.pointerId = null;
+    state.needRelease = false;
+    state.queued = false;
+    if (state.mode !== "stretch") return;
+    stopStretchTone();
+    var t = state.time;
+    if (touchingMikan(t)) {
+      onSuccess();
+    } else {
+      state.mode = "return";
+      state.extVel = 0;
+      if (state.ext > 0.35) { state.face = "dizzy"; state.faceT = 0.8; }
+    }
+  }
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+
+  function onSuccess() {
+    state.successes++;
+    state.jiggle = 1;
+    // the next mikan sways faster (phase kept, so the change has no jump)
+    state.face = "happy";
+    state.faceT = 1.5;
+    bell();
+    var m = mikanPos(state.time);
+    puff(m.x, m.y, 10, ["#ffffff", "#ffe9c4", "#f6c98a"], 1.3 * S, 0.3 * S);
+    if (state.successes >= 3) {
+      // string comes undone: mikan drops onto the mochi
+      state.mode = "finale";
+      state.finaleT = 0;
+      state.mikanFall = { x: m.x, y: m.y, vy: 0, rot: 0, vr: (Math.random() - 0.5) * 1.4, landed: false };
+      state.extVel = 0;
+    } else {
+      state.stringExtra += 15 * S;   // string slackens, mikan sinks a little
+      state.mode = "return";
+      state.extVel = 0;
+    }
+  }
+
+  function resetRound() {
+    state.successes = 0;
+    state.stringExtra = 0;
+    state.jiggle = 0;
+    state.swingPhase = 0;
+    state.swingAmpFactor = 0.8; // back to the first round's narrower sway (screen is faded)
+    state.mikanFall = null;
+    state.ext = 0; state.extVel = 0;
+    state.xOff = 0; state.xVel = 0;
+    state.face = "normal"; state.faceT = 0;
+    state.finaleT = 0;
+    state.sleepingStart = true;
+    particles.length = 0;
+  }
+
+  /* ---------------- physics ---------------- */
+  function land(strength) {
+    state.squashVel += 7 + strength * 9;
+    state.landedBounce = 1;
+    boing(strength);
+    puff(W * 0.5, moundTopY + 8 * S, 12, ["#ffffff", "#fdf3df"], 1.8 * S, 0.7 * S);
+  }
+
+  function step(dt) {
+    var t = state.time;
+    if (state.faceT > 0) {
+      state.faceT -= dt;
+      if (state.faceT <= 0 && state.mode !== "finale" && state.mode !== "fade") state.face = "normal";
+    }
+    state.jiggle *= Math.pow(0.06, dt);
+    // The hanging mikan sways faster and wider with each success: the
+    // first round at the base pace and 0.8x width, the second about 1.5x
+    // pace and 1.0x width, the third about 2x pace and 1.25x width. The
+    // base pace itself is a little brisker than before (0.85 -> 1.11,
+    // about 1.3x), and the base amplitude in mikanPos is 0.21 rad.
+    // The speed is constant within a round (no change over time), and
+    // starting over resets successes to 0, back to the slowest, narrowest
+    // sway. The width eases to its new target over roughly 0.5-1 second
+    // (exponential approach, time constant 0.25s) so it never jumps.
+    var swingFactor = 1 + Math.min(state.successes, 2) * 0.5 * (reduced ? 0.5 : 1);
+    state.swingPhase += dt * 1.11 * swingFactor;
+    var ampTarget = [0.8, 1.0, 1.25][Math.min(state.successes, 2)];
+    state.swingAmpFactor += (ampTarget - state.swingAmpFactor) * (1 - Math.exp(-dt / 0.25));
+    // squash spring (landing bounce)
+    var sqA = -state.squash * 130 - state.squashVel * 7;
+    state.squashVel += sqA * dt;
+    state.squash += state.squashVel * dt;
+
+    if (state.mode === "stretch") {
+      // fast at first, slower the longer it stretches
+      var speed = 0.60 * (1 - 0.52 * state.ext);
+      state.ext += speed * dt;
+      // lean toward the finger
+      var target = (state.pointerX - W * 0.5) * 0.62;
+      target = Math.max(-W * 0.34, Math.min(W * 0.34, target));
+      target *= Math.min(1, state.ext * 2.2);
+      var ax = (target - state.xOff) * 42 - state.xVel * 9;
+      state.xVel += ax * dt;
+      state.xOff += state.xVel * dt;
+      updateStretchTone(state.ext);
+      if (state.ext >= 1) {
+        state.ext = 1;
+        state.mode = "slip";
+        state.needRelease = state.pointerId !== null;
+        stopStretchTone();
+        state.face = "squeeze";
+        state.faceT = 1.1;
+        tone(420, 300, 0.35, "sine", 0.04);
+      }
+    } else if (state.mode === "slip") {
+      // too far: the mochi thins and poyon slides slowly back down
+      state.ext -= dt * 0.34;
+      var ax2 = (0 - state.xOff) * 20 - state.xVel * 7;
+      state.xVel += ax2 * dt;
+      state.xOff += state.xVel * dt;
+      if (state.ext <= 0) {
+        state.ext = 0;
+        land(0.35);
+        becomeIdle();
+      }
+    } else if (state.mode === "return" || state.mode === "finale") {
+      // spring home with a bounce
+      var a = -state.ext * 52 - state.extVel * 5.6;
+      state.extVel += a * dt;
+      state.ext += state.extVel * dt;
+      var ax3 = (0 - state.xOff) * 46 - state.xVel * 8;
+      state.xVel += ax3 * dt;
+      state.xOff += state.xVel * dt;
+      if (state.ext <= 0) {
+        if (state.extVel < -0.55 && state.mode === "return") {
+          land(Math.min(1, -state.extVel * 0.55));
+        }
+        state.ext = 0;
+        state.extVel = Math.abs(state.extVel) * 0.28; // little rebound hop
+        if (state.extVel < 0.3) {
+          state.extVel = 0;
+          if (state.mode === "return") becomeIdle();
+        }
+      }
+      if (state.mode === "finale") {
+        state.finaleT += dt;
+        var f = state.mikanFall;
+        if (f && !f.landed) {
+          f.vy += 1500 * S * dt;
+          f.y += f.vy * dt;
+          f.x += (W * 0.5 - f.x) * Math.min(1, dt * 2.4);
+          f.rot += f.vr * dt;
+          var restY = moundTopY - 17 * S;
+          if (f.y >= restY) {
+            f.y = restY;
+            f.landed = true;
+            f.rot = 0;
+            state.squashVel += 6;
+            softPlop();
+            sparkles(W * 0.5, moundTopY - 26 * S, reduced ? 8 : 22);
+            puff(W * 0.5, moundTopY + 4 * S, 12, ["#ffffff", "#fdf3df"], 1.6 * S, 0.6 * S);
+          }
+        }
+        if (f && f.landed && !reduced && Math.random() < dt * 1.6) {
+          sparkles(W * 0.5, moundTopY - 30 * S, 2);
+        }
+        // the kagami mochi stays as it is; a tap after landing starts over
+      }
+    } else if (state.mode === "fade") {
+      state.fadeT += dt;
+      if (state.fadeT >= 0.75 && !state.fadeResetDone) {
+        resetRound();
+        state.fadeResetDone = true;
+      }
+      if (state.fadeT >= 1.6) {
+        state.mode = "idle";
+        state.fadeT = 0;
+        state.queued = false; // a finger still held down does not stretch
+      }
+    } else { // idle
+      var ax4 = (0 - state.xOff) * 46 - state.xVel * 8;
+      state.xVel += ax4 * dt;
+      state.xOff += state.xVel * dt;
+    }
+
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.grav;
+      p.vx *= 0.985;
+      p.life -= p.decay;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (!reduced) {
+      snow.forEach(function (f) {
+        f.y += f.v * dt;
+        f.x += Math.sin(t * 0.8 + f.ph) * 0.0004;
+        if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+      });
+    }
+  }
+
+  /* ---------------- drawing ---------------- */
+  function circle(x, y, r, fill) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+  }
+  function ellipse(x, y, rx, ry, fill) {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+  }
+  function rrect(x, y, w, h, r, fill) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+  }
+
+  function drawRoom(t) {
+    var floorY = H * 0.70;
+    // wall
+    var g = ctx.createLinearGradient(0, 0, 0, floorY);
+    g.addColorStop(0, P.wall);
+    g.addColorStop(1, P.wallLow);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // shoji window
+    var wx = W * 0.09, wy = H * 0.075, ww = W * 0.82, wh = H * 0.52;
+    ctx.save();
+    rrect(wx, wy, ww, wh, 4 * S, P.shoji);
+    ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+    var sg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+    sg.addColorStop(0, P.shojiGlow);
+    sg.addColorStop(1, P.shoji);
+    ctx.fillStyle = sg;
+    ctx.fillRect(wx, wy, ww, wh);
+    // pale snow hills + pine silhouettes behind the paper
+    ctx.beginPath();
+    ctx.moveTo(wx, wy + wh);
+    ctx.quadraticCurveTo(wx + ww * 0.28, wy + wh * 0.62, wx + ww * 0.55, wy + wh * 0.80);
+    ctx.quadraticCurveTo(wx + ww * 0.8, wy + wh * 0.66, wx + ww, wy + wh * 0.84);
+    ctx.lineTo(wx + ww, wy + wh);
+    ctx.closePath();
+    ctx.fillStyle = P.hill;
+    ctx.globalAlpha = 0.75;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    drawPine(wx + ww * 0.16, wy + wh * 0.86, 1.0);
+    drawPine(wx + ww * 0.86, wy + wh * 0.82, 0.75);
+    // drifting snow
+    snow.forEach(function (f) {
+      circle(wx + f.x * ww, wy + f.y * wh, f.r * S, "rgba(255,255,255,.9)");
+    });
+    // lattice
+    ctx.strokeStyle = P.frame;
+    ctx.lineWidth = 4.5 * S;
+    for (var i = 1; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(wx + ww * i / 4, wy);
+      ctx.lineTo(wx + ww * i / 4, wy + wh);
+      ctx.stroke();
+    }
+    for (var j = 1; j < 5; j++) {
+      ctx.beginPath();
+      ctx.moveTo(wx, wy + wh * j / 5);
+      ctx.lineTo(wx + ww, wy + wh * j / 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = P.frameDark;
+    ctx.lineWidth = 9 * S;
+    ctx.strokeRect(wx, wy, ww, wh);
+    // sill
+    rrect(wx - 8 * S, wy + wh + 2 * S, ww + 16 * S, 10 * S, 3 * S, P.frame);
+
+    // wooden beam under the ceiling line
+    ctx.fillStyle = P.frameDark;
+    ctx.fillRect(0, 0, W, 7 * S);
+
+    // tatami floor
+    ctx.fillStyle = P.tatami;
+    ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = P.tatamiAlt;
+    ctx.fillRect(0, floorY, W * 0.5, (H - floorY) * 0.52);
+    ctx.fillRect(W * 0.5, floorY + (H - floorY) * 0.52, W * 0.5, (H - floorY) * 0.48);
+    ctx.strokeStyle = P.tatamiLine;
+    ctx.lineWidth = 3 * S;
+    ctx.beginPath(); ctx.moveTo(0, floorY); ctx.lineTo(W, floorY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W * 0.5, floorY); ctx.lineTo(W * 0.5, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, floorY + (H - floorY) * 0.52); ctx.lineTo(W, floorY + (H - floorY) * 0.52); ctx.stroke();
+    // cloth edging
+    ctx.fillStyle = P.tatamiEdge;
+    ctx.fillRect(0, floorY, W, 5 * S);
+    ctx.fillRect(W * 0.5 - 2.5 * S, floorY, 5 * S, H - floorY);
+    ctx.fillRect(0, floorY + (H - floorY) * 0.52 - 2.5 * S, W, 5 * S);
+    // soft shadow pool under the usu
+    ellipse(W * 0.5, usu.rimY + usu.h + 14 * S, usu.w * 0.58, 15 * S, "rgba(60,50,30,.22)");
+  }
+
+  function drawPine(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale * S, scale * S);
+    ctx.strokeStyle = P.pine;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(3, -34, -2, -62); ctx.stroke();
+    ctx.fillStyle = P.pine;
+    [[-20, -58, 30, 13], [14, -70, 32, 14], [-6, -86, 28, 12], [22, -48, 24, 10]].forEach(function (b) {
+      ctx.beginPath();
+      ctx.ellipse(b[0], b[1], b[2], b[3], 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawMikan(t) {
+    var m = mikanPos(t);
+    // string (slackens a little after each success)
+    if (!state.mikanFall) {
+      ctx.beginPath();
+      ctx.moveTo(anchor.x, anchor.y);
+      var slack = state.successes * 7 * S + state.jiggle * Math.sin(t * 18) * 3 * S;
+      var midX = (anchor.x + m.x) / 2 + slack * 0.4;
+      var midY = (anchor.y + m.y - 24 * S) / 2 + slack;
+      ctx.quadraticCurveTo(midX, midY, m.x, m.y - 24 * S);
+      ctx.strokeStyle = "rgba(90,70,45,.85)";
+      ctx.lineWidth = 2.2 * S;
+      ctx.stroke();
+      circle(anchor.x, 3 * S, 3.4 * S, P.frameDark);
+    }
+    var jig = 1 + Math.sin(t * 16) * 0.05 * state.jiggle;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    if (state.mikanFall) ctx.rotate(state.mikanFall.rot);
+    else ctx.rotate(Math.sin(state.swingPhase) * 0.06);
+    ctx.scale(jig * S, (2 - jig) * S);
+    var g = ctx.createRadialGradient(-9, -11, 4, 0, 0, 30);
+    g.addColorStop(0, "#ffb35c");
+    g.addColorStop(0.65, "#f08c2e");
+    g.addColorStop(1, "#dd7719");
+    circle(0, 0, 25, g);
+    ellipse(-9, -9, 7, 9, "rgba(255,255,255,.38)");
+    ctx.fillStyle = "rgba(190,100,20,.5)";
+    [[-12, 8], [5, 14], [14, 2], [-3, 17], [11, -8]].forEach(function (p) {
+      circle(p[0], p[1], 1.6, "rgba(190,100,20,.5)");
+    });
+    // stem + leaf
+    ctx.strokeStyle = "#7a5230";
+    ctx.lineWidth = 3.4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, -22); ctx.quadraticCurveTo(1, -28, 4, -31); ctx.stroke();
+    ctx.save();
+    ctx.translate(4, -29);
+    ctx.rotate(-0.45 + Math.sin(t * 2.2) * 0.05);
+    ctx.beginPath();
+    ctx.ellipse(11, 0, 12, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#5d8a4c";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(45,80,38,.7)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, 0); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawUsuAndMochi(t) {
+    var cx = usu.cx, rimY = usu.rimY, w = usu.w, h = usu.h;
+    // body: tapered barrel
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2, rimY);
+    ctx.quadraticCurveTo(cx - w * 0.46, rimY + h * 0.75, cx - w * 0.40, rimY + h);
+    ctx.lineTo(cx + w * 0.40, rimY + h);
+    ctx.quadraticCurveTo(cx + w * 0.46, rimY + h * 0.75, cx + w / 2, rimY);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
+    g.addColorStop(0, P.woodDark);
+    g.addColorStop(0.28, P.woodLight);
+    g.addColorStop(0.55, P.wood);
+    g.addColorStop(1, P.woodDark);
+    ctx.fillStyle = g;
+    ctx.fill();
+    // staves
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(60,38,18,.4)";
+    ctx.lineWidth = 2.4 * S;
+    for (var i = -4; i <= 4; i++) {
+      if (i === 0) continue;
+      var x = cx + i * w * 0.105;
+      ctx.beginPath();
+      ctx.moveTo(x, rimY);
+      ctx.quadraticCurveTo(x * 0.995 + cx * 0.005, rimY + h * 0.6, cx + i * w * 0.088, rimY + h);
+      ctx.stroke();
+    }
+    // iron bands
+    ctx.fillStyle = "rgba(52,44,40,.85)";
+    ctx.fillRect(cx - w / 2, rimY + h * 0.30, w, 7 * S);
+    ctx.fillRect(cx - w / 2, rimY + h * 0.78, w, 7 * S);
+    ctx.fillStyle = "rgba(255,255,255,.14)";
+    ctx.fillRect(cx - w / 2, rimY + h * 0.30, w, 2 * S);
+    ctx.fillRect(cx - w / 2, rimY + h * 0.78, w, 2 * S);
+    ctx.restore();
+
+    // rim + inner shadow
+    ellipse(cx, rimY, w / 2, 21 * S, P.woodLight);
+    ellipse(cx, rimY, w / 2 - 9 * S, 16 * S, P.woodDark);
+    ellipse(cx, rimY + 1 * S, w / 2 - 16 * S, 13 * S, "#4c3520");
+
+    // mochi mound (breathes, squashes on landing)
+    var breathe = state.mode === "idle" ? Math.sin(t * 2.1) * 0.015 : 0;
+    var sq = Math.max(-0.22, Math.min(0.3, state.squash * 0.14));
+    var rx = w * 0.335 * (1 + sq - breathe);
+    var ry = 46 * S * (1 - sq + breathe);
+    var my = rimY - 4 * S;
+    var mg = ctx.createRadialGradient(cx - 26 * S, my - 30 * S, 8 * S, cx, my, rx * 1.25);
+    mg.addColorStop(0, "#ffffff");
+    mg.addColorStop(0.62, P.mochi);
+    mg.addColorStop(1, P.mochiShade);
+    ctx.beginPath();
+    ctx.ellipse(cx, my, rx, ry, 0, Math.PI, 0);
+    ctx.quadraticCurveTo(cx + rx * 0.72, my + ry * 0.36, cx, my + ry * 0.36);
+    ctx.quadraticCurveTo(cx - rx * 0.72, my + ry * 0.36, cx - rx, my);
+    ctx.fillStyle = mg;
+    ctx.fill();
+    ellipse(cx - rx * 0.38, my - ry * 0.62, rx * 0.26, ry * 0.20, "rgba(255,255,255,.9)");
+    // flour dusting on the rim
+    [[-0.44, 8], [0.42, 10], [-0.3, 13], [0.3, 14]].forEach(function (p) {
+      circle(cx + p[0] * w, rimY + p[1] * S, 2.4 * S, "rgba(255,255,255,.6)");
+    });
+  }
+
+  function drawStrand(t) {
+    var e = state.ext;
+    if (e < 0.015) return;
+    var p = poyonPos(t);
+    var bx = W * 0.5, by = moundTopY + 16 * S;
+    var tx = p.x, ty = p.y + 20 * S;
+    var dx = tx - bx, dy = ty - by;
+    var len = Math.hypot(dx, dy) || 1;
+    var nx = -dy / len, ny = dx / len;
+    var wob = Math.sin(t * 11) * 3.5 * S * e;
+    var mx = bx + dx * 0.5 + nx * wob;
+    var my = by + dy * 0.5 + ny * wob;
+    var wBase = (40 - e * 20) * S;
+    var wTip = Math.max(4.5, 30 - e * 24) * S;
+
+    ctx.beginPath();
+    ctx.moveTo(bx + nx * wBase, by + ny * wBase);
+    ctx.quadraticCurveTo(mx + nx * wTip * 1.2, my + ny * wTip * 1.2, tx + nx * wTip, ty + ny * wTip);
+    ctx.lineTo(tx - nx * wTip, ty - ny * wTip);
+    ctx.quadraticCurveTo(mx - nx * wTip * 1.2, my - ny * wTip * 1.2, bx - nx * wBase, by - ny * wBase);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(bx, by, tx, ty);
+    g.addColorStop(0, P.mochiShade);
+    g.addColorStop(0.45, P.mochi);
+    g.addColorStop(1, "#ffffff");
+    ctx.fillStyle = g;
+    ctx.fill();
+    // glossy highlight streak
+    ctx.beginPath();
+    ctx.moveTo(bx + nx * wBase * 0.42, by + ny * wBase * 0.42);
+    ctx.quadraticCurveTo(mx + nx * wTip * 0.5, my + ny * wTip * 0.5, tx + nx * wTip * 0.42, ty + ny * wTip * 0.42);
+    ctx.strokeStyle = "rgba(255,255,255,.8)";
+    ctx.lineWidth = Math.max(1.8, wTip * 0.34);
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
+
+  function drawPoyon(t) {
+    var p = poyonPos(t);
+    var e = state.ext;
+    var sleeping = state.mode === "finale" || state.mode === "fade"
+      || (state.mode === "idle" && state.sleepingStart);
+    var lean = Math.max(-0.3, Math.min(0.3, state.xVel * 0.00045)) + state.xOff * 0.0006;
+    var sq = Math.max(-0.2, Math.min(0.26, state.squash * 0.13));
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(sleeping ? 0.06 : lean);
+    var breath = sleeping && state.mode === "idle" ? Math.sin(t * 2.1) * 0.022 : 0;
+    var sx = (1 - e * 0.17 + sq + breath) * S;
+    var sy = (1 + e * 0.34 - sq + breath * 0.7) * S;
+    ctx.scale(sx, sy);
+
+    // feet: pale yellow, dangling as it stretches
+    var dangle = e * 9 + Math.sin(t * 6.5) * e * 3;
+    ellipse(-13, 27 + dangle * 0.55, 9.5, 6, "#f2d98c");
+    ellipse(13, 27 + dangle, 9.5, 6, "#f2d98c");
+
+    // body: round, very pale pink
+    var g = ctx.createRadialGradient(-11, -15, 5, 0, 0, 42);
+    g.addColorStop(0, "#fff1f3");
+    g.addColorStop(0.6, "#fbdce2");
+    g.addColorStop(1, "#f2c1cc");
+    circle(0, 0, 31, g);
+    ellipse(-11, -16, 9, 6, "rgba(255,255,255,.85)");
+
+    // face: dot eyes, small mouth — nothing more
+    var face = state.face;
+    if (sleeping) face = "sleep";
+    else if ((state.mode === "stretch" && e > 0.8) || state.mode === "slip") face = "squeeze";
+    ctx.strokeStyle = "#4a3338";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    if (face === "happy") {
+      ctx.beginPath(); ctx.arc(-10, 2, 4.6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.beginPath(); ctx.arc(10, 2, 4.6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 6, 5.5, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    } else if (face === "squeeze") {
+      ctx.beginPath(); ctx.moveTo(-14, -2); ctx.lineTo(-6, 2); ctx.lineTo(-14, 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14, -2); ctx.lineTo(6, 2); ctx.lineTo(14, 6); ctx.stroke();
+      ellipse(0, 10, 3.4, 4.4, "#8a5560");
+    } else if (face === "dizzy") {
+      ctx.beginPath(); ctx.moveTo(-14, -2); ctx.lineTo(-6, 6); ctx.moveTo(-6, -2); ctx.lineTo(-14, 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -2); ctx.lineTo(14, 6); ctx.moveTo(14, -2); ctx.lineTo(6, 6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 12, 3.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    } else if (face === "sleep") {
+      ctx.beginPath(); ctx.arc(-10, -1, 4.4, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+      ctx.beginPath(); ctx.arc(10, -1, 4.4, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+      ellipse(0, 8, 2.8, 3.4, "#8a5560");
+    } else {
+      var gx = 0, gy = 0;
+      if (state.mode === "idle") {
+        var m = mikanPos(t);
+        gx = Math.max(-2.4, Math.min(2.4, (m.x - p.x) / 55));
+        gy = -2.2;
+      } else if (state.mode === "stretch") {
+        gy = -1.8;
+        gx = Math.max(-2, Math.min(2, state.xVel * 0.004));
+      }
+      circle(-10 + gx, 1 + gy, 2.7, "#4a3338");
+      circle(10 + gx, 1 + gy, 2.7, "#4a3338");
+      ctx.beginPath(); ctx.arc(0, 7, 3.6, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    }
+    ctx.restore();
+
+    // zzz while sleeping on the mochi, or beside the kagami mochi
+    if (sleeping && (state.mode === "idle" || state.finaleT > 0.8)) {
+      ctx.save();
+      ctx.fillStyle = "rgba(90,80,110,.85)";
+      ctx.textAlign = "center";
+      for (var i = 0; i < 3; i++) {
+        var ph = ((t * 0.45 + i / 3) % 1);
+        var zx = p.x + (26 + ph * 26) * S;
+        var zy = p.y - (26 + ph * 44) * S;
+        ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+        ctx.font = "600 " + Math.round((13 + ph * 15) * S) + "px 'Hiragino Maru Gothic ProN', sans-serif";
+        ctx.fillText("z", zx, zy);
+      }
+      ctx.restore();
+    }
+  }
+
+  function draw(t) {
+    drawRoom(t);
+    if (!state.mikanFall) drawMikan(t); // hanging mikan, as before
+    drawUsuAndMochi(t);
+    drawStrand(t);
+    if (state.mikanFall) drawMikan(t); // fallen mikan lands in front of the mochi
+    drawPoyon(t); // poyon stays in front, beside the mikan
+
+    particles.forEach(function (p) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+      if (p.sparkle) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot || 0) + t * 2);
+        ctx.fillStyle = p.color;
+        var r = p.r * (0.5 + p.life * 0.6);
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(r * 0.22, -r * 0.22, r, 0);
+        ctx.quadraticCurveTo(r * 0.22, r * 0.22, 0, r);
+        ctx.quadraticCurveTo(-r * 0.22, r * 0.22, -r, 0);
+        ctx.quadraticCurveTo(-r * 0.22, -r * 0.22, 0, -r);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        circle(p.x, p.y, p.r * (0.5 + p.life * 0.5), p.color);
+      }
+    });
+    ctx.globalAlpha = 1;
+
+    // gentle fade back to the beginning
+    if (state.mode === "fade") {
+      var a;
+      if (state.fadeT < 0.75) a = state.fadeT / 0.75;
+      else a = Math.max(0, 1 - (state.fadeT - 0.75) / 0.85);
+      ctx.fillStyle = P.fade;
+      ctx.globalAlpha = a * 0.96;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------------- main loop ---------------- */
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    state.time += dt;
+    var steps = dt > 0.02 ? 2 : 1;
+    for (var i = 0; i < steps; i++) step(dt / steps);
+    draw(state.time);
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
